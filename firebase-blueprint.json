@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator marker document keyed by admin UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Core user profile with server-enforced role and administrative validation status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["student", "teacher", "admin"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended", "disabled"] },
+        "classLevel": { "type": "string", "maxLength": 80 },
+        "stream": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "approvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "firstName", "lastName", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AccountRequest": {
+      "title": "AccountRequest",
+      "description": "Administrative registration validation request submitted by a student or teacher.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "role": { "type": "string", "enum": ["student", "teacher"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended", "disabled"] },
+        "classLevel": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "requestedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "firstName", "lastName", "name", "email", "role", "status", "requestedAt", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for admins and users regarding account lifecycle and pedagogical alerts.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientRole": { "type": "string", "enum": ["admin", "student", "teacher"] },
+        "type": { "type": "string", "enum": ["account_registration", "account_approved", "account_rejected", "account_suspended", "account_reactivated", "account_disabled", "session_alert", "general"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "accountRequestId": { "type": "string", "maxLength": 128 },
+        "relatedRole": { "type": "string", "maxLength": 30 },
+        "relatedName": { "type": "string", "maxLength": 160 },
+        "relatedEmail": { "type": "string", "maxLength": 180 },
+        "relatedSubject": { "type": "string", "maxLength": 80 },
+        "relatedClassLevel": { "type": "string", "maxLength": 80 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 40 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "recipientRole", "type", "title", "message", "read", "date", "time", "createdAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Pedagogical student file managed by teachers and administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classLevel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stream": { "type": "string", "maxLength": 40 },
+        "subjects": { "type": "array", "maxLength": 15 },
+        "parentPhone": { "type": "string", "maxLength": 40 },
+        "parentEmail": { "type": "string", "maxLength": 180 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "firstName", "lastName", "classLevel", "stream", "createdAt", "updatedAt"]
+    },
+    "PedagogicalSession": {
+      "title": "PedagogicalSession",
+      "description": "Recorded coaching session with 5-criteria continuous evaluation.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notion": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "contentWorked": { "type": "string", "maxLength": 2000 },
+        "appreciation": { "type": "string", "maxLength": 1000 },
+        "rating": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "teacherId", "date", "durationMinutes", "subjectId", "chapter", "notion", "objective", "rating", "createdAt", "updatedAt"]
+    },
+    "Objective": {
+      "title": "Objective",
+      "description": "Pedagogical objective set for a student.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "targetDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["in_progress", "achieved", "delayed"] },
+        "progressPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "teacherId", "title", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "NotionStatus": {
+      "title": "NotionStatus",
+      "description": "Mastery status of a curriculum notion for a student.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notion": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["studied", "assimilated", "to_reinforce"] },
+        "sessionCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "teacherId", "subject", "chapter", "notion", "status", "sessionCount", "updatedAt"]
+    },
+    "PdfResource": {
+      "title": "PdfResource",
+      "description": "Course document or PDF resource shared with students.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classLevel": { "type": "string", "maxLength": 80 },
+        "stream": { "type": "string", "maxLength": 40 },
+        "fileUrl": { "type": "string", "maxLength": 800000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileSize": { "type": "number" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "isHomework": { "type": "boolean" },
+        "deadlineDays": { "type": "number" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "title", "chapter", "subjectId", "fileUrl", "fileName", "fileSize", "uploadedAt"]
+    },
+    "SchoolLog": {
+      "title": "SchoolLog",
+      "description": "School notion declared by a student for synchronization with their tutor.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chapterOrNotion": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "courseDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "comprehensionLevel": { "type": "string", "enum": ["bien_compris", "a_approfondir", "en_difficulte"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentUid", "studentName", "teacherId", "subject", "chapterOrNotion", "courseDate", "comprehensionLevel", "createdAt"]
+    },
+    "ScheduledSession": {
+      "title": "ScheduledSession",
+      "description": "Coaching session scheduled by a teacher in response to a student school log.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "schoolLogId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "notion": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "sessionDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "sessionTime": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "keyPoints": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "teacherId", "subject", "notion", "sessionDate", "sessionTime", "keyPoints", "status", "createdAt"]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "Assigned or AI-generated pedagogical evaluation.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "classLevel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stream": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "notionsEvaluated": { "type": "array", "maxLength": 20 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "totalScore": { "type": "number" },
+        "deadline": { "type": "string", "maxLength": 80 },
+        "instructions": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "exercises": { "type": "array", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "teacherId", "classLevel", "subject", "title", "totalScore", "instructions", "exercises", "createdAt"]
+    },
+    "AssignmentSubmission": {
+      "title": "AssignmentSubmission",
+      "description": "Student submission for an evaluation or homework.",
+      "type": "object",
+      "properties": {
+        "evaluationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileSize": { "type": "number" },
+        "fileDataUrl": { "type": "string", "maxLength": 800000 },
+        "status": { "type": "string", "enum": ["submitted", "validated", "needs_revision"] },
+        "teacherFeedback": { "type": "string", "maxLength": 1000 },
+        "submittedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["evaluationId", "studentId", "studentUid", "status", "submittedAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Authoritative admin UID markers."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles with role and validation status."
+    },
+    "/accountRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AccountRequest" },
+      "description": "Registration approval requests keyed by applicant UID."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifications for admin alerts and user account status updates."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Pedagogical student profiles."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PedagogicalSession" },
+      "description": "Recorded coaching sessions and continuous ratings."
+    },
+    "/objectives/{objectiveId}": {
+      "schema": { "$ref": "#/entities/Objective" },
+      "description": "Student learning objectives."
+    },
+    "/notionStatuses/{notionId}": {
+      "schema": { "$ref": "#/entities/NotionStatus" },
+      "description": "Mastery tracking of curriculum notions per student."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/PdfResource" },
+      "description": "Uploaded course PDF documents."
+    },
+    "/schoolLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SchoolLog" },
+      "description": "School notions declared by students."
+    },
+    "/scheduledSessions/{schedId}": {
+      "schema": { "$ref": "#/entities/ScheduledSession" },
+      "description": "Teacher-scheduled coaching sessions."
+    },
+    "/evaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/Evaluation" },
+      "description": "Assigned or generated evaluations."
+    },
+    "/submissions/{subId}": {
+      "schema": { "$ref": "#/entities/AssignmentSubmission" },
+      "description": "Student assignment submissions."
+    }
+  }
+}
