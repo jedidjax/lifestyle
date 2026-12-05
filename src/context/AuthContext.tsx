@@ -155,11 +155,19 @@ function mapAuthError(err: unknown): string {
     case 'auth/too-many-requests':
       return 'Trop de tentatives. Veuillez patienter quelques instants avant de réessayer.';
     case 'auth/operation-not-allowed':
-      return "La connexion par e-mail/mot de passe n'est pas encore activée sur le projet Firebase. Utilisez « Continuer avec Google » ou activez Email/Mot de passe dans Firebase Authentication.";
+      return "La connexion par e-mail/mot de passe n'est pas encore activée sur le projet Firebase (liquid-aura-zt8c4). Utilisez « Continuer avec Google » ou activez « Adresse e-mail/Mot de passe » dans Firebase Authentication.";
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'ce domaine';
+      return `Le domaine « ${host} » n'est pas autorisé dans Firebase Authentication. Ajoutez-le dans Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
     case 'auth/popup-closed-by-user':
       return 'Connexion Google annulée.';
+    case 'auth/cancelled-popup-request':
+      return 'Une fenêtre de connexion Google est déjà ouverte.';
     case 'auth/popup-blocked':
       return 'La fenêtre Google a été bloquée par votre navigateur. Autorisez les popups pour ce site.';
+    case 'auth/network-request-failed':
+      return 'Erreur réseau. Vérifiez votre connexion Internet et réessayez.';
     default:
       return message || 'Une erreur est survenue lors de l’authentification.';
   }

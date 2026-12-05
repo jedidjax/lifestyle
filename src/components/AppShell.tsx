@@ -14,7 +14,6 @@ import {
   Menu,
   Moon,
   Search,
-  Sun,
   Trash2,
   User,
   UserCheck,
@@ -72,11 +71,7 @@ const DarkModeToggle: React.FC<{ isDarkMode: boolean; onToggle: () => void }> = 
         isDarkMode ? 'translate-x-6' : 'translate-x-0'
       }`}
     >
-      {isDarkMode ? (
-        <Moon className="w-3 h-3 text-slate-800" />
-      ) : (
-        <Sun className="w-3 h-3 text-amber-500" />
-      )}
+      {isDarkMode ? <Moon className="w-3 h-3 text-slate-800" /> : null}
     </span>
   </button>
 );
