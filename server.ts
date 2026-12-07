@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import express, { NextFunction, Request, Response } from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { PRIMARY_ADMIN_EMAILS } from './src/config/constants';
 import { STREAM_MAP, SUBJECTS } from './src/data/curriculum';
 
@@ -2158,6 +2158,147 @@ Génère exactement 3 exercices progressifs (total 20 points). Utilise la syntax
           ? err.message
           : 'Erreur lors de la génération de l’évaluation par l’IA.';
       res.status(500).json({ error: message });
+    }
+  });
+
+  // =========================================================================
+  // AI PEDAGOGICAL CHATBOT (Protected by requireApproved)
+  // =========================================================================
+  app.post('/api/chat', requireApproved, async (req: AuthenticatedRequest, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.status(500).json({
+          error:
+            'La clé Gemini API n’est pas configurée côté serveur (Settings > Secrets).',
+        });
+        return;
+      }
+
+      const user = req.authUser!;
+      const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+      const sanitizedMessages: Array<{ role: 'user' | 'model'; text: string }> = rawMessages
+        .slice(-20)
+        .map((m: unknown) => {
+          const item = (m && typeof m === 'object' ? m : {}) as {
+            role?: unknown;
+            text?: unknown;
+          };
+          const role: 'user' | 'model' = item.role === 'model' ? 'model' : 'user';
+          const text = String(item.text || '').trim().slice(0, 4000);
+          return { role, text };
+        })
+        .filter((m: { role: 'user' | 'model'; text: string }) => m.text.length > 0);
+
+      if (sanitizedMessages.length === 0) {
+        res.status(400).json({ error: 'Veuillez saisir une question.' });
+        return;
+      }
+
+      const lastMessage = sanitizedMessages[sanitizedMessages.length - 1];
+      if (lastMessage.role !== 'user') {
+        res.status(400).json({ error: 'Le dernier message doit provenir de l’utilisateur.' });
+        return;
+      }
+
+      const rawHistory = sanitizedMessages.slice(0, -1);
+      // Gemini chat history should begin with a user turn when non-empty
+      const firstUserIdx = rawHistory.findIndex((m) => m.role === 'user');
+      const validHistory = firstUserIdx >= 0 ? rawHistory.slice(firstUserIdx) : [];
+
+      const activeSection = String(req.body?.activeSection || '').trim().slice(0, 80);
+
+      let roleGuidance = '';
+      if (user.role === 'student') {
+        roleGuidance = `L'utilisateur est un élève nommé ${user.firstName} en classe de ${user.classLevel || 'Lycée'} (filière ${user.stream || 'Générale'}). Explique les notions de cours étape par étape avec bienveillance, clarté et rigueur. Pour les exercices, guide l'élève dans sa réflexion et donne des exemples structurés.`;
+      } else if (user.role === 'teacher') {
+        roleGuidance = `L'utilisateur est un enseignant nommé ${user.firstName} spécialisé en ${user.subject || 'soutien scolaire'}. Aide-le à préparer des explications claires, des exercices progressifs, des corrigés détaillés ou des conseils pédagogiques.`;
+      } else {
+        roleGuidance = `L'utilisateur est le responsable pédagogique (Direction) de SYNAPSE COACH. Réponds de manière concise, structurée et professionnelle sur les questions pédagogiques, académiques, de suivi ou de rédaction.`;
+      }
+
+      const systemInstruction = `Tu es l'assistant pédagogique de la plateforme SYNAPSE COACH (HPG Coach).
+Réponds toujours en français clair, structuré et naturel.
+${roleGuidance}
+${activeSection ? `Section actuellement consultée dans l'application : ${activeSection}.` : ''}
+Pour les formules mathématiques ou scientifiques, utilise la syntaxe LaTeX entre $...$ (en ligne) ou $$...$$ (bloc).
+Capacités graphiques :
+- Tu ne génères pas de photos ou fichiers PNG libres, MAIS tu sais tracer et afficher de vraies courbes mathématiques interactives directement dans le chat !
+- Dès qu'un élève ou enseignant demande à voir une courbe, une fonction (ex : fonction du second degré $ax^2+bx+c$, parabole, droite, exponentielle, trigonométrie) ou une représentation graphique, inclus un bloc JSON délimité exactement par \`\`\`graph et \`\`\` avec cette structure :
+\`\`\`graph
+{
+  "title": "Courbe de f(x) = x² - 2x - 3",
+  "xMin": -4,
+  "xMax": 6,
+  "yMin": -5,
+  "yMax": 8,
+  "curves": [
+    { "label": "f(x) = x² - 2x - 3", "expression": "x^2 - 2*x - 3", "color": "#159957" }
+  ]
+}
+\`\`\`
+Opérations autorisées dans expression : +, -, *, /, ^, parenthèses, x, sin(), cos(), tan(), sqrt(), abs(), exp(), ln(), log().
+Reste direct, concis et pédagogique ; évite les remplissages inutiles.`;
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const chat = ai.chats.create({
+        model: 'gemini-4-hydrogen',
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+        history: validHistory.map((m) => ({
+          role: m.role,
+          parts: [{ text: m.text }],
+        })),
+      });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), 30000);
+      });
+
+      const response = await Promise.race([
+        chat.sendMessage({ message: lastMessage.text }),
+        timeoutPromise,
+      ]);
+
+      const reply = (response.text ?? '').trim();
+      if (!reply) {
+        res.status(500).json({
+          error: 'Aucune réponse générée par le modèle. Veuillez reformuler votre question.',
+        });
+        return;
+      }
+
+      res.json({ reply });
+    } catch (err) {
+      console.error('Error in /api/chat:', err);
+      const rawMessage = err instanceof Error ? err.message : '';
+      let friendly = 'Impossible d’obtenir une réponse pour le moment. Réessayez dans quelques instants.';
+      if (
+        rawMessage.includes('API_KEY_INVALID') ||
+        rawMessage.includes('PERMISSION_DENIED') ||
+        rawMessage.includes('403')
+      ) {
+        friendly =
+          'Clé Gemini API invalide ou non autorisée. Vérifiez la configuration dans Settings > Secrets.';
+      } else if (rawMessage.includes('RESOURCE_EXHAUSTED') || rawMessage.includes('429')) {
+        friendly =
+          'Limite de requêtes atteinte temporairement. Patientez quelques secondes puis réessayez.';
+      } else if (rawMessage === 'GEMINI_TIMEOUT') {
+        friendly = 'Le délai de réponse a été dépassé. Essayez avec une question plus ciblée.';
+      } else if (rawMessage) {
+        friendly = rawMessage;
+      }
+      res.status(500).json({ error: friendly });
     }
   });
 

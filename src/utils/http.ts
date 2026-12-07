@@ -4,10 +4,16 @@ export interface HttpJsonResult {
   data: Record<string, unknown>;
 }
 
+export interface HttpJsonOptions extends RequestInit {
+  timeoutMs?: number;
+  retries?: number;
+}
+
 function sendViaXhr(
   url: string,
-  init?: RequestInit
+  init?: HttpJsonOptions
 ): Promise<{ ok: boolean; status: number; text: string }> {
+  const timeoutMs = init?.timeoutMs ?? 25000;
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(init?.method || 'GET', url, true);
@@ -37,22 +43,33 @@ function sendViaXhr(
       reject(new Error('XHR_NETWORK_ERROR'));
     };
     xhr.ontimeout = () => {
-      reject(new Error('XHR_TIMEOUT'));
+      reject(new Error('REQUEST_TIMEOUT'));
     };
-    xhr.timeout = 20000;
+    xhr.timeout = timeoutMs;
     xhr.send((init?.body as Document | XMLHttpRequestBodyInit | null) ?? null);
   });
 }
 
 async function rawRequest(
   url: string,
-  init?: RequestInit
+  init?: HttpJsonOptions
 ): Promise<{ ok: boolean; status: number; text: string }> {
+  const timeoutMs = init?.timeoutMs ?? 25000;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const { timeoutMs: _t, retries: _r, ...fetchInit } = init || {};
+
   try {
     const res = await fetch(url, {
       credentials: 'same-origin',
       cache: 'no-store',
-      ...init,
+      signal: controller.signal,
+      ...fetchInit,
     });
     if (res.status === 0) {
       throw new Error('FETCH_OPAQUE');
@@ -69,15 +86,26 @@ async function rawRequest(
       }
     }
     return { ok: res.ok, status: res.status, text };
-  } catch {
+  } catch (err) {
+    if (timedOut) {
+      throw new Error('REQUEST_TIMEOUT');
+    }
+    // Only fall back to XHR when fetch itself failed/was intercepted, not if caller aborted
+    if (fetchInit.signal?.aborted) {
+      throw err;
+    }
     return sendViaXhr(url, init);
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
 export async function httpJson(
   url: string,
-  init?: RequestInit
+  init?: HttpJsonOptions
 ): Promise<HttpJsonResult> {
+  const maxRetries = init?.retries ?? 1;
+
   const attempt = async (): Promise<HttpJsonResult> => {
     const { ok, status, text } = await rawRequest(url, init);
     if (status === 502 || status === 503 || status === 504) {
@@ -129,6 +157,10 @@ export async function httpJson(
   try {
     return await attempt();
   } catch (firstErr) {
+    const msg = firstErr instanceof Error ? firstErr.message : '';
+    if (maxRetries <= 0 || msg === 'REQUEST_TIMEOUT') {
+      throw firstErr;
+    }
     await new Promise((resolve) => window.setTimeout(resolve, 900));
     try {
       return await attempt();

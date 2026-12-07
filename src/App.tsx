@@ -4,6 +4,7 @@ import { ActivitiesJournalView } from './components/ActivitiesJournalView';
 import { AdminToastNotification } from './components/AdminToastNotification';
 import { AnalyticsView } from './components/AnalyticsView';
 import { AdminTeacherTab, AppShell } from './components/AppShell';
+import { AssistantChatbot } from './components/AssistantChatbot';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -411,53 +412,56 @@ function MainApplication() {
     };
 
     return (
-      <StudentLayout
-        activeTab={studentTab}
-        onTabChange={setStudentTab}
-        studentRecord={myStudentRecord}
-      >
-        {studentTab === 'dashboard' && (
-          <StudentDashboardView
-            currentUser={currentUser}
-            studentRecord={myStudentRecord}
-            sessions={sessions}
-            notionStatuses={notionStatuses}
-            resources={resources}
-            evaluations={evaluations}
-            scheduledSessions={scheduledSessions}
-            onNavigateTab={setStudentTab}
-          />
-        )}
-        {studentTab === 'scheduling' && (
-          <StudentSchedulingView
-            studentRecord={myStudentRecord}
-            schoolLogs={schoolLogs}
-            scheduledSessions={scheduledSessions}
-            onAddSchoolLog={handleAddSchoolLog}
-            onDeleteSchoolLog={handleDeleteSchoolLog}
-          />
-        )}
-        {studentTab === 'courses' && (
-          <StudentCoursesView
-            studentRecord={myStudentRecord}
-            sessions={sessions}
-            notionStatuses={notionStatuses}
-            resources={resources}
-          />
-        )}
-        {studentTab === 'assignments' && (
-          <StudentAssignmentsView
-            studentRecord={myStudentRecord}
-            studentUid={currentUser.uid}
-            evaluations={evaluations}
-            submissions={submissions}
-            notionStatuses={notionStatuses}
-            onSaveEvaluation={handleSaveEvaluation}
-            onSubmitAssignment={handleSubmitAssignment}
-          />
-        )}
-        {studentTab === 'profile' && <StudentProfileView />}
-      </StudentLayout>
+      <>
+        <StudentLayout
+          activeTab={studentTab}
+          onTabChange={setStudentTab}
+          studentRecord={myStudentRecord}
+        >
+          {studentTab === 'dashboard' && (
+            <StudentDashboardView
+              currentUser={currentUser}
+              studentRecord={myStudentRecord}
+              sessions={sessions}
+              notionStatuses={notionStatuses}
+              resources={resources}
+              evaluations={evaluations}
+              scheduledSessions={scheduledSessions}
+              onNavigateTab={setStudentTab}
+            />
+          )}
+          {studentTab === 'scheduling' && (
+            <StudentSchedulingView
+              studentRecord={myStudentRecord}
+              schoolLogs={schoolLogs}
+              scheduledSessions={scheduledSessions}
+              onAddSchoolLog={handleAddSchoolLog}
+              onDeleteSchoolLog={handleDeleteSchoolLog}
+            />
+          )}
+          {studentTab === 'courses' && (
+            <StudentCoursesView
+              studentRecord={myStudentRecord}
+              sessions={sessions}
+              notionStatuses={notionStatuses}
+              resources={resources}
+            />
+          )}
+          {studentTab === 'assignments' && (
+            <StudentAssignmentsView
+              studentRecord={myStudentRecord}
+              studentUid={currentUser.uid}
+              evaluations={evaluations}
+              submissions={submissions}
+              notionStatuses={notionStatuses}
+              onSaveEvaluation={handleSaveEvaluation}
+              onSubmitAssignment={handleSubmitAssignment}
+            />
+          )}
+          {studentTab === 'profile' && <StudentProfileView />}
+        </StudentLayout>
+        <AssistantChatbot activeSection={`Espace Élève · ${studentTab}`} />
+      </>
     );
   }
 
@@ -727,6 +731,14 @@ function MainApplication() {
         onConfirm={handleConfirmDeleteStudent}
         title="Supprimer la fiche élève"
         message={`Voulez-vous vraiment supprimer la fiche de ${studentToDelete?.firstName} ${studentToDelete?.lastName} ?`}
+      />
+
+      <AssistantChatbot
+        activeSection={
+          selectedStudent
+            ? `Fiche élève : ${selectedStudent.firstName} ${selectedStudent.lastName} (${selectedStudent.classLevel})`
+            : `${isAdmin ? 'Direction' : 'Enseignant'} · ${adminTab}`
+        }
       />
     </>
   );
