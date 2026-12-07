@@ -2162,69 +2162,113 @@ Génère exactement 3 exercices progressifs (total 20 points). Utilise la syntax
   });
 
   // =========================================================================
-  // AI PEDAGOGICAL CHATBOT (Protected by requireApproved)
+  // AI PEDAGOGICAL CHATBOT (Streaming SSE + Multimodal + Voice Transcription)
   // =========================================================================
-  app.post('/api/chat', requireApproved, async (req: AuthenticatedRequest, res) => {
-    try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        res.status(500).json({
-          error:
-            'La clé Gemini API n’est pas configurée côté serveur (Settings > Secrets).',
-        });
-        return;
-      }
+  const ALLOWED_IMAGE_MIMES = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+    'image/gif',
+  ]);
 
-      const user = req.authUser!;
-      const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
-      const sanitizedMessages: Array<{ role: 'user' | 'model'; text: string }> = rawMessages
-        .slice(-20)
-        .map((m: unknown) => {
-          const item = (m && typeof m === 'object' ? m : {}) as {
-            role?: unknown;
-            text?: unknown;
-          };
-          const role: 'user' | 'model' = item.role === 'model' ? 'model' : 'user';
-          const text = String(item.text || '').trim().slice(0, 4000);
-          return { role, text };
-        })
-        .filter((m: { role: 'user' | 'model'; text: string }) => m.text.length > 0);
+  const ALLOWED_AUDIO_MIMES = new Set([
+    'audio/webm',
+    'audio/mp4',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/ogg',
+    'audio/wav',
+  ]);
 
-      if (sanitizedMessages.length === 0) {
-        res.status(400).json({ error: 'Veuillez saisir une question.' });
-        return;
-      }
+  function formatGeminiErrorMessage(err: unknown): string {
+    const rawMessage = err instanceof Error ? err.message : '';
+    if (
+      rawMessage.includes('API_KEY_INVALID') ||
+      rawMessage.includes('PERMISSION_DENIED') ||
+      rawMessage.includes('403')
+    ) {
+      return 'Clé Gemini API invalide ou non autorisée. Vérifiez la configuration dans Settings > Secrets.';
+    }
+    if (rawMessage.includes('RESOURCE_EXHAUSTED') || rawMessage.includes('429')) {
+      return 'Limite de requêtes atteinte temporairement. Patientez quelques secondes puis réessayez.';
+    }
+    if (rawMessage === 'GEMINI_TIMEOUT') {
+      return 'Le délai de réponse a été dépassé. Essayez avec une question plus ciblée.';
+    }
+    return rawMessage || 'Impossible d’obtenir une réponse pour le moment. Réessayez dans quelques instants.';
+  }
 
-      const lastMessage = sanitizedMessages[sanitizedMessages.length - 1];
-      if (lastMessage.role !== 'user') {
-        res.status(400).json({ error: 'Le dernier message doit provenir de l’utilisateur.' });
-        return;
-      }
+  function buildChatPayload(req: AuthenticatedRequest) {
+    const user = req.authUser!;
+    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
 
-      const rawHistory = sanitizedMessages.slice(0, -1);
-      // Gemini chat history should begin with a user turn when non-empty
-      const firstUserIdx = rawHistory.findIndex((m) => m.role === 'user');
-      const validHistory = firstUserIdx >= 0 ? rawHistory.slice(firstUserIdx) : [];
+    type SanitizedImg = { mimeType: string; data: string };
+    type SanitizedMsg = { role: 'user' | 'model'; text: string; images: SanitizedImg[] };
 
-      const activeSection = String(req.body?.activeSection || '').trim().slice(0, 80);
+    const sanitizedMessages: SanitizedMsg[] = rawMessages
+      .slice(-16)
+      .map((m: unknown) => {
+        const item = (m && typeof m === 'object' ? m : {}) as {
+          role?: unknown;
+          text?: unknown;
+          images?: unknown;
+        };
+        const role: 'user' | 'model' = item.role === 'model' ? 'model' : 'user';
+        const text = String(item.text || '').trim().slice(0, 6000);
+        const rawImgs = Array.isArray(item.images) ? item.images : [];
+        const images: SanitizedImg[] = rawImgs
+          .slice(0, 3)
+          .map((img: unknown) => {
+            const obj = (img && typeof img === 'object' ? img : {}) as {
+              mimeType?: unknown;
+              data?: unknown;
+            };
+            const mime = String(obj.mimeType || '').toLowerCase().trim();
+            const cleanData = String(obj.data || '').replace(/^data:[^;]+;base64,/, '').trim();
+            if (!ALLOWED_IMAGE_MIMES.has(mime) || !cleanData || cleanData.length > 6_500_000) {
+              return null;
+            }
+            return { mimeType: mime === 'image/jpg' ? 'image/jpeg' : mime, data: cleanData };
+          })
+          .filter((x): x is SanitizedImg => x !== null);
+        return { role, text, images };
+      })
+      .filter((m: SanitizedMsg) => m.text.length > 0 || m.images.length > 0);
 
-      let roleGuidance = '';
-      if (user.role === 'student') {
-        roleGuidance = `L'utilisateur est un élève nommé ${user.firstName} en classe de ${user.classLevel || 'Lycée'} (filière ${user.stream || 'Générale'}). Explique les notions de cours étape par étape avec bienveillance, clarté et rigueur. Pour les exercices, guide l'élève dans sa réflexion et donne des exemples structurés.`;
-      } else if (user.role === 'teacher') {
-        roleGuidance = `L'utilisateur est un enseignant nommé ${user.firstName} spécialisé en ${user.subject || 'soutien scolaire'}. Aide-le à préparer des explications claires, des exercices progressifs, des corrigés détaillés ou des conseils pédagogiques.`;
-      } else {
-        roleGuidance = `L'utilisateur est le responsable pédagogique (Direction) de SYNAPSE COACH. Réponds de manière concise, structurée et professionnelle sur les questions pédagogiques, académiques, de suivi ou de rédaction.`;
-      }
+    if (sanitizedMessages.length === 0) {
+      return { error: 'Veuillez saisir une question ou joindre une image.' };
+    }
 
-      const systemInstruction = `Tu es l'assistant pédagogique de la plateforme SYNAPSE COACH (HPG Coach).
-Réponds toujours en français clair, structuré et naturel.
+    const lastMessage = sanitizedMessages[sanitizedMessages.length - 1];
+    if (lastMessage.role !== 'user') {
+      return { error: 'Le dernier message doit provenir de l’utilisateur.' };
+    }
+
+    const firstUserIdx = sanitizedMessages.findIndex((m) => m.role === 'user');
+    const ordered = firstUserIdx >= 0 ? sanitizedMessages.slice(firstUserIdx) : sanitizedMessages;
+
+    const activeSection = String(req.body?.activeSection || '').trim().slice(0, 80);
+
+    let roleGuidance = '';
+    if (user.role === 'student') {
+      roleGuidance = `L'utilisateur est un élève nommé ${user.firstName} en classe de ${user.classLevel || 'Lycée'} (filière ${user.stream || 'Générale'}). Explique les notions de cours étape par étape avec bienveillance, clarté et rigueur.`;
+    } else if (user.role === 'teacher') {
+      roleGuidance = `L'utilisateur est un enseignant nommé ${user.firstName} spécialisé en ${user.subject || 'soutien scolaire'}. Aide-le à préparer des cours, exercices, corrigés ou supports pédagogiques.`;
+    } else {
+      roleGuidance = `L'utilisateur est le responsable pédagogique (Direction) de SYNAPSE COACH. Réponds de manière claire, structurée et professionnelle.`;
+    }
+
+    const systemInstruction = `Tu es l'assistant pédagogique intelligent de SYNAPSE COACH.
+Réponds toujours en français clair, naturel et bien structuré (titres Markdown ##, listes à puces, mise en gras).
 ${roleGuidance}
-${activeSection ? `Section actuellement consultée dans l'application : ${activeSection}.` : ''}
-Pour les formules mathématiques ou scientifiques, utilise la syntaxe LaTeX entre $...$ (en ligne) ou $$...$$ (bloc).
-Capacités graphiques :
-- Tu ne génères pas de photos ou fichiers PNG libres, MAIS tu sais tracer et afficher de vraies courbes mathématiques interactives directement dans le chat !
-- Dès qu'un élève ou enseignant demande à voir une courbe, une fonction (ex : fonction du second degré $ax^2+bx+c$, parabole, droite, exponentielle, trigonométrie) ou une représentation graphique, inclus un bloc JSON délimité exactement par \`\`\`graph et \`\`\` avec cette structure :
+${activeSection ? `Contexte actuel : ${activeSection}.` : ''}
+
+Règles de formatage :
+1. Formules mathématiques : utilise LaTeX propre entre $...$ (en ligne) ou $$...$$ (bloc).
+2. Analyse d'images : si l'utilisateur joint une image (photo d'exercice, schéma, copie, graphique), analyse-la attentivement et réponds de manière détaillée et pédagogique.
+3. Création de documents : si l'utilisateur demande de créer ou rédiger un document (fiche de révision, devoir, cours, lettre, compte-rendu), rédige un document complet et prêt à être téléchargé avec des titres clairs (# Titre, ## Sections) sans texte parasite autour.
+4. Courbes mathématiques : si l'utilisateur demande explicitement à voir la courbe ou le graphe d'une fonction (ex. second degré $ax^2+bx+c$, droite, exponentielle, sinus), tu peux inclure un bloc délimité par \`\`\`graph et \`\`\` contenant du JSON valide :
 \`\`\`graph
 {
   "title": "Courbe de f(x) = x² - 2x - 3",
@@ -2237,8 +2281,115 @@ Capacités graphiques :
   ]
 }
 \`\`\`
-Opérations autorisées dans expression : +, -, *, /, ^, parenthèses, x, sin(), cos(), tan(), sqrt(), abs(), exp(), ln(), log().
-Reste direct, concis et pédagogique ; évite les remplissages inutiles.`;
+N'utilise un bloc \`\`\`graph que lorsqu'une courbe mathématique est pertinente, avec uniquement +, -, *, /, ^, x, sin(), cos(), tan(), sqrt(), abs(), exp(), ln(), log().`;
+
+    const contents = ordered.map((m) => ({
+      role: m.role,
+      parts: [
+        ...m.images.map((img) => ({
+          inlineData: { mimeType: img.mimeType, data: img.data },
+        })),
+        ...(m.text ? [{ text: m.text }] : []),
+      ],
+    }));
+
+    return { systemInstruction, contents };
+  }
+
+  app.post('/api/chat/stream', requireApproved, async (req: AuthenticatedRequest, res) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      res.status(500).json({
+        error: 'La clé Gemini API n’est pas configurée côté serveur (Settings > Secrets).',
+      });
+      return;
+    }
+
+    const built = buildChatPayload(req);
+    if ('error' in built) {
+      res.status(400).json({ error: built.error });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    const writeEvent = (payload: Record<string, unknown>) => {
+      if (!closed && !res.writableEnded) {
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-4-hydrogen',
+        contents: built.contents,
+        config: {
+          systemInstruction: built.systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+
+      let emittedAny = false;
+      for await (const chunk of stream) {
+        if (closed) break;
+        const text = chunk.text ?? '';
+        if (text) {
+          emittedAny = true;
+          writeEvent({ chunk: text });
+        }
+      }
+
+      if (!closed) {
+        if (!emittedAny) {
+          writeEvent({ error: 'Aucune réponse générée. Veuillez reformuler votre question.' });
+        } else {
+          writeEvent({ done: true });
+        }
+        res.end();
+      }
+    } catch (err) {
+      console.error('Error in /api/chat/stream:', err);
+      if (!closed && !res.writableEnded) {
+        writeEvent({ error: formatGeminiErrorMessage(err) });
+        res.end();
+      }
+    }
+  });
+
+  app.post('/api/chat', requireApproved, async (req: AuthenticatedRequest, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.status(500).json({
+          error:
+            'La clé Gemini API n’est pas configurée côté serveur (Settings > Secrets).',
+        });
+        return;
+      }
+
+      const built = buildChatPayload(req);
+      if ('error' in built) {
+        res.status(400).json({ error: built.error });
+        return;
+      }
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -2249,24 +2400,19 @@ Reste direct, concis et pédagogique ; évite les remplissages inutiles.`;
         },
       });
 
-      const chat = ai.chats.create({
-        model: 'gemini-4-hydrogen',
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-        history: validHistory.map((m) => ({
-          role: m.role,
-          parts: [{ text: m.text }],
-        })),
-      });
-
       const timeoutPromise = new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error('GEMINI_TIMEOUT')), 30000);
       });
 
       const response = await Promise.race([
-        chat.sendMessage({ message: lastMessage.text }),
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: built.contents,
+          config: {
+            systemInstruction: built.systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        }),
         timeoutPromise,
       ]);
 
@@ -2281,24 +2427,60 @@ Reste direct, concis et pédagogique ; évite les remplissages inutiles.`;
       res.json({ reply });
     } catch (err) {
       console.error('Error in /api/chat:', err);
-      const rawMessage = err instanceof Error ? err.message : '';
-      let friendly = 'Impossible d’obtenir une réponse pour le moment. Réessayez dans quelques instants.';
-      if (
-        rawMessage.includes('API_KEY_INVALID') ||
-        rawMessage.includes('PERMISSION_DENIED') ||
-        rawMessage.includes('403')
-      ) {
-        friendly =
-          'Clé Gemini API invalide ou non autorisée. Vérifiez la configuration dans Settings > Secrets.';
-      } else if (rawMessage.includes('RESOURCE_EXHAUSTED') || rawMessage.includes('429')) {
-        friendly =
-          'Limite de requêtes atteinte temporairement. Patientez quelques secondes puis réessayez.';
-      } else if (rawMessage === 'GEMINI_TIMEOUT') {
-        friendly = 'Le délai de réponse a été dépassé. Essayez avec une question plus ciblée.';
-      } else if (rawMessage) {
-        friendly = rawMessage;
+      res.status(500).json({ error: formatGeminiErrorMessage(err) });
+    }
+  });
+
+  app.post('/api/chat/transcribe', requireApproved, async (req: AuthenticatedRequest, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.status(500).json({
+          error: 'La clé Gemini API n’est pas configurée côté serveur (Settings > Secrets).',
+        });
+        return;
       }
-      res.status(500).json({ error: friendly });
+
+      const rawMime = String(req.body?.mimeType || 'audio/webm')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      const mimeType = ALLOWED_AUDIO_MIMES.has(rawMime) ? rawMime : 'audio/webm';
+      const data = String(req.body?.data || '')
+        .replace(/^data:[^;]+;base64,/, '')
+        .trim();
+
+      if (!data || data.length > 8_000_000) {
+        res.status(400).json({ error: 'Enregistrement audio invalide ou trop volumineux.' });
+        return;
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-transcribe',
+        contents: {
+          parts: [
+            { inlineData: { mimeType, data } },
+            {
+              text: 'Transcris fidèlement cet enregistrement vocal en français (ou dans la langue parlée). Renvoie uniquement le texte prononcé, sans guillemets ni commentaire.',
+            },
+          ],
+        },
+      });
+
+      const transcript = (response.text ?? '').trim();
+      res.json({ transcript });
+    } catch (err) {
+      console.error('Error in /api/chat/transcribe:', err);
+      res.status(500).json({ error: formatGeminiErrorMessage(err) });
     }
   });
 
