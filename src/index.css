@@ -69,7 +69,7 @@ body {
 .hpg-sidebar-wave {
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(#7dd3fc57, #38bdf824 55%, #7dd3fc3d);
+  background: linear-gradient(180deg, rgba(21, 153, 87, 0.28), rgba(16, 181, 142, 0.14) 55%, rgba(14, 98, 56, 0.25));
   border-bottom-right-radius: 44px;
   width: 96px;
   height: 100%;
@@ -165,11 +165,13 @@ body {
 }
 
 .dark-bg-container,
-body.hpg-dark-theme .light-bg-container {
+body.hpg-dark-theme .light-bg-container,
+html.dark .light-bg-container {
   display: none;
 }
 
-body.hpg-dark-theme .dark-bg-container {
+body.hpg-dark-theme .dark-bg-container,
+html.dark .dark-bg-container {
   display: block !important;
 }
 
@@ -183,22 +185,22 @@ body.hpg-dark-theme .hpg-topbar {
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   background: #0a0e14 !important;
-  border-bottom: 1px solid #7dd3fc59 !important;
-  box-shadow: 0 4px 20px #0009, 0 0 15px #7dd3fc1f !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.28) !important;
+  box-shadow: 0 4px 20px #0009, 0 0 15px rgba(21, 153, 87, 0.14) !important;
 }
 
 body.hpg-dark-theme .sidebar {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  border-right: 1px solid #7dd3fc33;
-  background: linear-gradient(#7dd3fc57, #38bdf824 55%, #7dd3fc3d) !important;
+  border-right: 1px solid rgba(16, 185, 129, 0.24);
+  background: linear-gradient(180deg, rgba(21, 153, 87, 0.26), rgba(16, 185, 129, 0.1) 55%, rgba(14, 98, 56, 0.24)) !important;
 }
 
 body.hpg-dark-theme .card,
 body.hpg-dark-theme .bg-white {
   color: #f8fafc !important;
   background: #0d131ce0 !important;
-  border: 1px solid #7dd3fc47 !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
   box-shadow: 0 12px 32px #00000059 !important;
 }
 
@@ -210,13 +212,13 @@ body.hpg-dark-theme .nav-item {
 
 body.hpg-dark-theme .nav-item:hover {
   background-color: #141c28 !important;
-  border-color: #7dd3fc73 !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
 }
 
 body.hpg-dark-theme .nav-item.active {
-  background-color: #090e16 !important;
-  border-color: #7dd3fc !important;
-  box-shadow: 0 0 0 3px #7dd3fc38, 0 6px 16px #00000073 !important;
+  background-color: #0d2b1d !important;
+  border-color: #159957 !important;
+  box-shadow: 0 0 0 3px rgba(21, 153, 87, 0.3), 0 6px 16px #00000073 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Shield,
   Trash2,
   UserCheck,
   UserPlus,
@@ -21,7 +20,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { PRIMARY_ADMIN_EMAILS } from '../firebase';
 import { SUBJECTS } from '../data/curriculum';
 import {
   AccountRequest,
@@ -72,15 +70,12 @@ export const TeachersAndRequestsView: React.FC<TeachersAndRequestsViewProps> = (
   onSelectStudent,
 }) => {
   const {
-    currentUser,
     teachers,
     allUsers,
-    adminsList,
     accountRequests,
     approveAccountRequest,
     rejectAccountRequest,
     updateAccountStatus,
-    revokeAdmin,
     createTeacherByAdmin,
     deleteUserAccount,
   } = useAuth();
@@ -110,10 +105,6 @@ export const TeachersAndRequestsView: React.FC<TeachersAndRequestsViewProps> = (
   const [newPassword, setNewPassword] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [addingTeacher, setAddingTeacher] = useState(false);
-
-  const isPrimaryAdmin = Boolean(
-    currentUser?.email && PRIMARY_ADMIN_EMAILS.includes(currentUser.email.toLowerCase())
-  );
 
   const flash = (msg: string) => {
     setBannerFeedback(msg);
@@ -579,61 +570,7 @@ export const TeachersAndRequestsView: React.FC<TeachersAndRequestsViewProps> = (
         )}
       </div>
 
-      {/* SECTION 2: Exclusive Platform Admin */}
-      <div className="bg-indigo-50/50 dark:bg-slate-900 rounded-3xl border border-indigo-200/60 dark:border-slate-800 p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-              <Shield className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Administrateur exclusif de la plateforme
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                L&apos;accès administrateur est réservé exclusivement au gestionnaire de SYNAPSE COACH. Aucun utilisateur ne peut créer ou recevoir un compte administrateur depuis l&apos;application.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {adminsList.map((adm) => (
-            <div
-              key={adm.uid}
-              className="bg-white dark:bg-slate-800 rounded-2xl border border-indigo-100 dark:border-slate-700 p-4 flex items-center justify-between shadow-2xs"
-            >
-              <div>
-                <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span>{adm.name}</span>
-                  {adm.isPrimary && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-900 text-white uppercase">
-                      Principal
-                    </span>
-                  )}
-                </h3>
-                <p className="text-[11px] text-slate-500">{adm.email}</p>
-              </div>
-              {isPrimaryAdmin && !adm.isPrimary && adm.uid !== currentUser?.uid && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await revokeAdmin(adm.uid);
-                    if (res.success) {
-                      flash(`Droits administrateur retirés à ${adm.name}.`);
-                    }
-                  }}
-                  className="py-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                >
-                  Retirer les droits
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* SECTION 3: Active Teachers Directory */}
+      {/* SECTION 2: Active Teachers Directory */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-slate-900 dark:text-white">

@@ -581,14 +581,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F5F7F8] dark:bg-[#0A0E14] flex flex-col font-sans text-slate-900 dark:text-slate-100 antialiased justify-between relative overflow-hidden">
-      {/* Light Fixed SVG Background */}
+      {/* Light Fixed SVG Background with Green Organic Waves */}
       <div
         className="light-bg-container"
         style={{
           position: 'fixed',
           inset: 0,
           zIndex: 0,
-          background: 'linear-gradient(135deg, #ffffff 0%, #ebf8f2 50%, #d8f1e5 100%)',
+          background: 'linear-gradient(135deg, #f7fcf9 0%, #ebf9f2 52%, #daf2e6 100%)',
           overflow: 'hidden',
           pointerEvents: 'none',
         }}
@@ -597,37 +597,47 @@ export const AppShell: React.FC<AppShellProps> = ({
           width="100%"
           height="100%"
           viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMid slice"
+          preserveAspectRatio="none"
           xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
         >
-          <path d="M900,0 C1050,180 1250,120 1440,280 L1440,0 Z" fill="#158059" opacity="0.12" />
-          <path d="M1050,0 C1180,140 1320,90 1440,210 L1440,0 Z" fill="#0f6b4b" opacity="0.10" />
-          <path d="M0,620 C220,680 320,820 550,900 L0,900 Z" fill="#158059" opacity="0.14" />
-          <path d="M0,720 C160,760 240,850 400,900 L0,900 Z" fill="#0f6b4b" opacity="0.12" />
-          <g stroke="#0f6b4b" strokeWidth="1.5" fill="none" opacity="0.22">
-            <polyline points="1120,900 1180,820 1320,820 1380,750 1440,750" />
-            <polyline points="1200,900 1250,850 1390,850 1440,800" />
-            <circle cx="1180" cy="820" r="4" fill="#0f6b4b" />
-            <circle cx="1380" cy="750" r="4" fill="#0f6b4b" />
-            <circle cx="1250" cy="850" r="3.5" fill="#158059" />
-          </g>
           <defs>
-            <pattern id="dots-light" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.5" fill="#0f6b4b" opacity="0.18" />
+            <pattern id="dots-light" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="2" fill="#159957" opacity="0.22" />
             </pattern>
           </defs>
-          <rect x="260" y="0" width="420" height="220" fill="url(#dots-light)" />
+          <rect x="260" y="10" width="380" height="170" fill="url(#dots-light)" />
+          <rect x="1280" y="210" width="120" height="160" fill="url(#dots-light)" />
+          <rect x="40" y="520" width="110" height="160" fill="url(#dots-light)" />
+
+          {/* Top-right sweeping green waves */}
+          <path d="M880,0 C1020,170 1230,90 1440,220 L1440,0 Z" fill="#159957" opacity="0.28" />
+          <path d="M1010,0 C1140,120 1300,55 1440,145 L1440,0 Z" fill="#0E6238" opacity="0.72" />
+
+          {/* Bottom-left sweeping green waves */}
+          <path d="M0,630 C210,670 330,810 560,900 L0,900 Z" fill="#159957" opacity="0.28" />
+          <path d="M0,715 C160,750 265,840 430,900 L0,900 Z" fill="#0E6238" opacity="0.72" />
+
+          {/* Bottom-right secondary green wave & circuit motif */}
+          <path d="M1120,900 C1230,835 1340,860 1440,780 L1440,900 Z" fill="#159957" opacity="0.22" />
+          <g stroke="#0F6B4B" strokeWidth="1.6" fill="none" opacity="0.32">
+            <polyline points="1100,900 1165,820 1315,820 1375,750 1440,750" />
+            <polyline points="1190,900 1245,850 1385,850 1440,800" />
+            <circle cx="1165" cy="820" r="4" fill="#0F6B4B" />
+            <circle cx="1375" cy="750" r="4" fill="#0F6B4B" />
+            <circle cx="1245" cy="850" r="3.5" fill="#159957" />
+          </g>
         </svg>
       </div>
 
-      {/* Dark Fixed SVG Background */}
+      {/* Dark Fixed SVG Background with Emerald Green Waves */}
       <div
         className="dark-bg-container"
         style={{
           position: 'fixed',
           inset: 0,
           zIndex: 0,
-          background: 'linear-gradient(135deg, #0A0E14 0%, #0F151E 50%, #070A0F 100%)',
+          background: 'linear-gradient(135deg, #070B11 0%, #0B1412 52%, #06090F 100%)',
           overflow: 'hidden',
           pointerEvents: 'none',
         }}
@@ -636,26 +646,35 @@ export const AppShell: React.FC<AppShellProps> = ({
           width="100%"
           height="100%"
           viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMid slice"
+          preserveAspectRatio="none"
           xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
         >
-          <path d="M900,0 C1050,180 1250,120 1440,280 L1440,0 Z" fill="#7DD3FC" opacity="0.12" />
-          <path d="M1050,0 C1180,140 1320,90 1440,210 L1440,0 Z" fill="#38BDF8" opacity="0.10" />
-          <path d="M0,620 C220,680 320,820 550,900 L0,900 Z" fill="#7DD3FC" opacity="0.14" />
-          <path d="M0,720 C160,760 240,850 400,900 L0,900 Z" fill="#38BDF8" opacity="0.12" />
-          <g stroke="#7DD3FC" strokeWidth="1.5" fill="none" opacity="0.24">
-            <polyline points="1120,900 1180,820 1320,820 1380,750 1440,750" />
-            <polyline points="1200,900 1250,850 1390,850 1440,800" />
-            <circle cx="1180" cy="820" r="4" fill="#7DD3FC" />
-            <circle cx="1380" cy="750" r="4" fill="#7DD3FC" />
-            <circle cx="1250" cy="850" r="3.5" fill="#38BDF8" />
-          </g>
           <defs>
-            <pattern id="dots-dark" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.5" fill="#7DD3FC" opacity="0.18" />
+            <pattern id="dots-dark" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.8" fill="#10B981" opacity="0.22" />
             </pattern>
           </defs>
-          <rect x="260" y="0" width="420" height="220" fill="url(#dots-dark)" />
+          <rect x="260" y="10" width="380" height="170" fill="url(#dots-dark)" />
+          <rect x="1280" y="210" width="120" height="160" fill="url(#dots-dark)" />
+
+          {/* Top-right emerald waves */}
+          <path d="M880,0 C1020,170 1230,90 1440,220 L1440,0 Z" fill="#159957" opacity="0.22" />
+          <path d="M1010,0 C1140,120 1300,55 1440,145 L1440,0 Z" fill="#0E6238" opacity="0.38" />
+
+          {/* Bottom-left emerald waves */}
+          <path d="M0,630 C210,670 330,810 560,900 L0,900 Z" fill="#159957" opacity="0.22" />
+          <path d="M0,715 C160,750 265,840 430,900 L0,900 Z" fill="#0E6238" opacity="0.38" />
+
+          {/* Bottom-right emerald wave & circuit */}
+          <path d="M1120,900 C1230,835 1340,860 1440,780 L1440,900 Z" fill="#10B981" opacity="0.14" />
+          <g stroke="#10B981" strokeWidth="1.5" fill="none" opacity="0.28">
+            <polyline points="1100,900 1165,820 1315,820 1375,750 1440,750" />
+            <polyline points="1190,900 1245,850 1385,850 1440,800" />
+            <circle cx="1165" cy="820" r="4" fill="#10B981" />
+            <circle cx="1375" cy="750" r="4" fill="#10B981" />
+            <circle cx="1245" cy="850" r="3.5" fill="#34D399" />
+          </g>
         </svg>
       </div>
 
@@ -780,18 +799,18 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <path
                   d="M180,68 C260,25 340,75 430,30"
                   fill="none"
-                  stroke="#158059"
-                  strokeWidth="1.4"
-                  opacity="0.35"
-                  className="dark:stroke-[#7DD3FC]"
+                  stroke="#159957"
+                  strokeWidth="1.6"
+                  opacity="0.4"
+                  className="dark:stroke-[#10B981]"
                 />
                 <path
                   d="M520,15 C610,65 700,15 790,55"
                   fill="none"
                   stroke="#0F6B4B"
-                  strokeWidth="1.2"
-                  opacity="0.3"
-                  className="dark:stroke-[#38BDF8]"
+                  strokeWidth="1.4"
+                  opacity="0.35"
+                  className="dark:stroke-[#34D399]"
                 />
               </svg>
             </div>
@@ -810,15 +829,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="cursor-pointer flex items-center hover:opacity-95 transition-opacity"
                 title="Accueil HPG COACH"
               >
-                <div className="w-[66px] h-[54px] rounded-[42%_58%_54%_46%/48%_42%_58%_52%] bg-gradient-to-tr from-[#7DD3FC] to-[#38BDF8] shadow-md flex items-center justify-center text-[#071018] font-extrabold text-lg tracking-tight">
+                <div className="w-[66px] h-[54px] rounded-[42%_58%_54%_46%/48%_42%_58%_52%] bg-gradient-to-tr from-[#159957] to-[#20B58E] shadow-md flex items-center justify-center text-white font-extrabold text-lg tracking-tight">
                   HPG
                 </div>
               </div>
             </div>
 
             <div className="hidden md:flex items-center flex-1 max-w-md mx-4 relative z-10">
-              <div className="flex items-center gap-2.5 w-full h-11 px-3.5 bg-[#0F151E]/90 border-b-2 border-[#7DD3FC] rounded-[12px_12px_18px_18px] shadow-2xl">
-                <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex items-center gap-2.5 w-full h-11 px-3.5 bg-[#0F151E]/90 border-b-2 border-[#159957] rounded-[12px_12px_18px_18px] shadow-xl">
+                <Search className="w-4 h-4 text-emerald-400 shrink-0" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -848,8 +867,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 />
               )}
 
-              <div className="hidden sm:flex items-center gap-2.5 bg-[#0F151E]/85 px-3 py-1.5 rounded-xl border border-slate-700/60">
-                <Calendar className="w-4 h-4 text-[#7DD3FC]" />
+              <div className="hidden sm:flex items-center gap-2.5 bg-[#0F151E]/85 px-3 py-1.5 rounded-xl border border-emerald-500/30">
+                <Calendar className="w-4 h-4 text-emerald-400" />
                 <div className="flex flex-col leading-tight">
                   <strong className="text-[11px] font-bold text-slate-100 capitalize">
                     {dateLabel}
@@ -860,16 +879,16 @@ export const AppShell: React.FC<AppShellProps> = ({
 
               <div
                 onClick={onOpenProfile}
-                className="cursor-pointer flex items-center gap-2.5 group bg-[#0F151E]/85 px-2.5 py-1 rounded-2xl border border-slate-700/60"
+                className="cursor-pointer flex items-center gap-2.5 group bg-[#0F151E]/85 px-2.5 py-1 rounded-2xl border border-emerald-500/30"
                 title="Mon Compte"
               >
-                <div className="w-[38px] h-[36px] rounded-[45%_55%_48%_52%/50%_45%_55%_50%] bg-gradient-to-tr from-[#7DD3FC] to-[#38BDF8] shadow-sm flex items-center justify-center text-[#071018] shrink-0 ring-2 ring-sky-500/20">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#071018" aria-hidden="true">
+                <div className="w-[38px] h-[36px] rounded-[45%_55%_48%_52%/50%_45%_55%_50%] bg-gradient-to-tr from-[#159957] to-[#20B58E] shadow-sm flex items-center justify-center text-white shrink-0 ring-2 ring-emerald-500/25">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z" />
                   </svg>
                 </div>
                 <div className="hidden sm:flex flex-col leading-tight pr-1">
-                  <strong className="text-xs font-bold text-slate-100 group-hover:text-[#7DD3FC] transition-colors">
+                  <strong className="text-xs font-bold text-slate-100 group-hover:text-emerald-300 transition-colors">
                     {currentUser.name}
                   </strong>
                   <span className="text-[10px] text-slate-400">

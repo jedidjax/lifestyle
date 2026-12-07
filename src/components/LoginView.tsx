@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   GraduationCap,
+  KeyRound,
   Lock,
   Mail,
+  Phone,
+  ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -15,22 +18,36 @@ import { REGISTRATION_CLASS_OPTIONS, SUBJECTS } from '../data/curriculum';
 
 type ViewMode =
   | 'login'
-  | 'forgot-password'
+  | 'admin-setup'
+  | 'forgot-help'
   | 'select-role'
   | 'register-student'
   | 'register-teacher';
 
 export const LoginView: React.FC = () => {
-  const { login, loginWithGoogle, resetPassword, registerStudent, registerTeacher } = useAuth();
+  const {
+    login,
+    setupInitialAdmin,
+    registerStudent,
+    registerTeacher,
+    bootstrapStatus,
+    authConnectionError,
+  } = useAuth();
 
   const [mode, setMode] = useState<ViewMode>('login');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resetSentMsg, setResetSentMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedSuccessMsg, setSubmittedSuccessMsg] = useState<string | null>(null);
+
+  // First-run admin setup fields
+  const [admEmail, setAdmEmail] = useState('');
+  const [admFirstName, setAdmFirstName] = useState('Direction');
+  const [admLastName, setAdmLastName] = useState('HPG');
+  const [admPhone, setAdmPhone] = useState('');
+  const [admPassword, setAdmPassword] = useState('');
+  const [admConfirmPassword, setAdmConfirmPassword] = useState('');
 
   // Student registration fields
   const [stFirstName, setStFirstName] = useState('');
@@ -55,8 +72,13 @@ export const LoginView: React.FC = () => {
     setError(null);
     setIsSubmitting(true);
     try {
-      const res = await login(email, password);
+      const res = await login(identifier, password);
       if (!res.success) {
+        if (res.code === 'ADMIN_SETUP_REQUIRED') {
+          setAdmEmail(identifier.trim());
+          setAdmPassword(password);
+          setMode('admin-setup');
+        }
         setError(res.error || 'Identifiants incorrects.');
       }
     } finally {
@@ -64,36 +86,36 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
+  const handleAdminSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setResetSentMsg(null);
-    if (!email.trim()) {
-      setError('Veuillez saisir votre adresse e-mail.');
+    if (!admEmail.trim()) {
+      setError('Veuillez saisir votre adresse e-mail administrateur.');
+      return;
+    }
+    if (admPassword.length < 6) {
+      setError('Le mot de passe administrateur doit contenir au moins 6 caractères.');
+      return;
+    }
+    if (admPassword !== admConfirmPassword) {
+      setError('Les deux mots de passe ne correspondent pas.');
       return;
     }
     setIsSubmitting(true);
     try {
-      const res = await resetPassword(email);
+      const res = await setupInitialAdmin({
+        email: admEmail.trim(),
+        password: admPassword,
+        firstName: admFirstName,
+        lastName: admLastName,
+        phone: admPhone,
+      });
       if (!res.success) {
-        setError(res.error || "Impossible d'envoyer l'e-mail de réinitialisation.");
-      } else {
-        setResetSentMsg(
-          `Un lien de réinitialisation / définition du mot de passe a été envoyé à ${email.trim()}.`
-        );
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      const res = await loginWithGoogle();
-      if (!res.success) {
-        setError(res.error || 'Erreur lors de la connexion Google.');
+        if (res.code === 'ADMIN_ALREADY_CLAIMED') {
+          setIdentifier(admEmail.trim());
+          setMode('login');
+        }
+        setError(res.error || "Impossible d'activer le compte administrateur.");
       }
     } finally {
       setIsSubmitting(false);
@@ -109,6 +131,10 @@ export const LoginView: React.FC = () => {
     }
     if (!stEmail.trim()) {
       setError('Veuillez saisir une adresse e-mail valide pour votre compte élève.');
+      return;
+    }
+    if (!stPhone.trim() || stPhone.replace(/\D/g, '').length < 6) {
+      setError('Veuillez saisir un numéro de téléphone valide (au moins 6 chiffres).');
       return;
     }
     if (stPassword.length < 6) {
@@ -132,10 +158,6 @@ export const LoginView: React.FC = () => {
       });
       if (!res.success) {
         setError(res.error || "Erreur lors de l'inscription.");
-      } else {
-        setSubmittedSuccessMsg(
-          'Votre demande de compte élève a été transmise à la Direction. Vous pourrez accéder à votre espace dès sa validation.'
-        );
       }
     } finally {
       setIsSubmitting(false);
@@ -151,6 +173,10 @@ export const LoginView: React.FC = () => {
     }
     if (!teEmail.trim()) {
       setError('Veuillez saisir votre adresse e-mail professionnelle.');
+      return;
+    }
+    if (!tePhone.trim() || tePhone.replace(/\D/g, '').length < 6) {
+      setError('Veuillez saisir un numéro de téléphone valide (au moins 6 chiffres).');
       return;
     }
     if (tePassword.length < 6) {
@@ -174,10 +200,6 @@ export const LoginView: React.FC = () => {
       });
       if (!res.success) {
         setError(res.error || 'Erreur lors de l’envoi de la demande.');
-      } else {
-        setSubmittedSuccessMsg(
-          'Votre demande de compte enseignant a été transmise à la Direction pour validation administrative.'
-        );
       }
     } finally {
       setIsSubmitting(false);
@@ -186,7 +208,7 @@ export const LoginView: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#EBF9F2] flex flex-col justify-between items-center relative overflow-x-hidden py-[44px] px-5 pb-[26px] font-['Plus_Jakarta_Sans',system-ui,-apple-system,sans-serif] text-[#0F172A]">
-      {/* Exact SVG Dot Matrix + Organic Waves Background */}
+      {/* Signature SVG Dot Matrix + Emerald Organic Waves Background */}
       <svg
         className="fixed inset-0 w-full h-full z-0 pointer-events-none"
         viewBox="0 0 1200 1500"
@@ -218,7 +240,9 @@ export const LoginView: React.FC = () => {
           <h1 className="text-[21px] font-bold text-[#0F172A] mb-1">
             {mode === 'login'
               ? 'Connexion'
-              : mode === 'forgot-password'
+              : mode === 'admin-setup'
+              ? 'Première configuration Administrateur'
+              : mode === 'forgot-help'
               ? 'Mot de passe oublié'
               : mode === 'select-role'
               ? 'Demande de création de compte'
@@ -228,77 +252,92 @@ export const LoginView: React.FC = () => {
           </h1>
           <p className="text-[13.5px] text-[#64748B]">
             {mode === 'login'
-              ? 'Accédez à votre espace pédagogique'
-              : mode === 'forgot-password'
-              ? 'Recevez un lien pour définir ou réinitialiser votre mot de passe'
+              ? 'Accédez à votre espace pédagogique avec votre e-mail ou téléphone'
+              : mode === 'admin-setup'
+              ? 'Définissez le mot de passe initial de l’administrateur principal'
+              : mode === 'forgot-help'
+              ? 'Assistance pour récupérer l’accès à votre compte'
               : mode === 'select-role'
-              ? 'Chaque compte doit être validé par l’administrateur'
-              : mode === 'register-student'
-              ? 'Votre demande sera envoyée à l’administrateur pour validation'
-              : 'Votre demande sera envoyée à l’administrateur pour validation'}
+              ? 'Chaque demande est transmise et validée par l’administrateur'
+              : 'Renseignez votre e-mail, votre téléphone et votre mot de passe'}
           </p>
         </div>
 
-        {error && (
+        {(error || authConnectionError) && (
           <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <div className="flex-1 font-medium">{error}</div>
+            <div className="flex-1 font-medium leading-relaxed space-y-2">
+              <p>{error || authConnectionError}</p>
+              {((error || authConnectionError || '').includes('HTTP 403') ||
+                (error || authConnectionError || '').includes('Rechargez la page')) && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Recharger la page
+                </button>
+              )}
+            </div>
           </div>
         )}
 
-        {submittedSuccessMsg ? (
-          <div className="py-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900">Demande transmise à l'administrateur</h3>
-            <p className="text-xs text-slate-600">{submittedSuccessMsg}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setSubmittedSuccessMsg(null);
-                setMode('login');
-              }}
-              className="w-full py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-emerald-700 transition-all"
-            >
-              Retour à la connexion
-            </button>
-          </div>
-        ) : mode === 'login' ? (
+        {mode === 'login' ? (
           <>
+            {!bootstrapStatus.adminClaimed && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[#159957] shrink-0 mt-0.5" />
+                  <div className="text-xs text-emerald-950 leading-relaxed">
+                    <strong>Premier lancement :</strong> aucun mot de passe administrateur n&apos;a encore été défini.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode('admin-setup');
+                  }}
+                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Configurer
+                </button>
+              </div>
+            )}
+
             <form onSubmit={handleLoginSubmit}>
-              <div className="mb-5">
+              <div className="mb-4">
                 <label
-                  htmlFor="email"
+                  htmlFor="identifier"
                   className="block text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#334155] mb-2"
                 >
-                  ADRESSE E-MAIL
+                  E-MAIL OU NUMÉRO DE TÉLÉPHONE
                 </label>
-                <div className="relative flex items-center border-[1.5px] border-[#CBD5E1] rounded-xl bg-white px-3.5 h-[48px] focus-within:border-[#16A34A] focus-within:ring-3 focus-within:ring-[#16A34A]/15 transition-all">
+                <div className="relative flex items-center border-[1.5px] border-[#CBD5E1] rounded-xl bg-white px-3.5 h-[46px] focus-within:border-[#16A34A] focus-within:ring-3 focus-within:ring-[#16A34A]/15 transition-all">
                   <span className="text-[#94A3B8] flex items-center mr-3 shrink-0" aria-hidden="true">
                     <Mail className="w-[18px] h-[18px]" />
                   </span>
                   <input
-                    id="email"
-                    type="email"
+                    id="identifier"
+                    type="text"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nom@hpg-coach.com"
-                    autoComplete="email"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="nom@hpg-coach.com ou +33 6 00 00 00 00"
+                    autoComplete="username"
                     className="w-full border-none outline-none bg-transparent text-sm text-[#0F172A] placeholder:text-[#94A3B8]"
                   />
                 </div>
               </div>
 
-              <div className="mb-5">
+              <div className="mb-4">
                 <label
                   htmlFor="password"
                   className="block text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#334155] mb-2"
                 >
                   MOT DE PASSE
                 </label>
-                <div className="relative flex items-center border-[1.5px] border-[#CBD5E1] rounded-xl bg-white px-3.5 h-[48px] focus-within:border-[#16A34A] focus-within:ring-3 focus-within:ring-[#16A34A]/15 transition-all">
+                <div className="relative flex items-center border-[1.5px] border-[#CBD5E1] rounded-xl bg-white px-3.5 h-[46px] focus-within:border-[#16A34A] focus-within:ring-3 focus-within:ring-[#16A34A]/15 transition-all">
                   <span className="text-[#94A3B8] flex items-center mr-3 shrink-0" aria-hidden="true">
                     <Lock className="w-[18px] h-[18px]" />
                   </span>
@@ -325,9 +364,8 @@ export const LoginView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('forgot-password');
+                      setMode('forgot-help');
                       setError(null);
-                      setResetSentMsg(null);
                     }}
                     className="text-xs font-semibold text-[#15803D] hover:underline bg-transparent border-none cursor-pointer p-0"
                   >
@@ -339,7 +377,7 @@ export const LoginView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[48px] mt-2 border-none rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50"
+                className="w-full h-[46px] mt-1 border-none rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-[14px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -351,35 +389,6 @@ export const LoginView: React.FC = () => {
                 )}
               </button>
             </form>
-
-            <div className="mt-4 pt-4 border-t border-[#F1F5F9]">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleGoogleSignIn}
-                className="w-full h-[44px] rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] text-xs font-bold inline-flex items-center justify-center gap-2.5 cursor-pointer transition-all disabled:opacity-50"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
-                <span>Continuer avec Google</span>
-              </button>
-            </div>
 
             <div className="mt-[22px] text-center text-[13.5px] text-[#64748B]">
               Pas encore de compte ?{' '}
@@ -395,66 +404,149 @@ export const LoginView: React.FC = () => {
               </button>
             </div>
           </>
-        ) : mode === 'forgot-password' ? (
-          <form onSubmit={handleResetPassword} className="space-y-4">
-            {resetSentMsg && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-800">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="flex-1 font-medium">{resetSentMsg}</div>
-              </div>
-            )}
-            <div>
-              <label
-                htmlFor="reset-email"
-                className="block text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#334155] mb-2"
-              >
-                ADRESSE E-MAIL DU COMPTE
-              </label>
-              <div className="relative flex items-center border-[1.5px] border-[#CBD5E1] rounded-xl bg-white px-3.5 h-[48px] focus-within:border-[#16A34A] focus-within:ring-3 focus-within:ring-[#16A34A]/15 transition-all">
-                <span className="text-[#94A3B8] flex items-center mr-3 shrink-0" aria-hidden="true">
-                  <Mail className="w-[18px] h-[18px]" />
-                </span>
+        ) : mode === 'admin-setup' ? (
+          <form onSubmit={handleAdminSetupSubmit} className="space-y-4">
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11.5px] text-emerald-950 leading-relaxed">
+              <strong>Initialisation sécurisée :</strong> saisissez votre e-mail administrateur
+              autorisé et choisissez votre mot de passe d&apos;accès.
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                  Prénom
+                </label>
                 <input
-                  id="reset-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nom@hpg-coach.com"
-                  autoComplete="email"
-                  className="w-full border-none outline-none bg-transparent text-sm text-[#0F172A] placeholder:text-[#94A3B8]"
+                  type="text"
+                  value={admFirstName}
+                  onChange={(e) => setAdmFirstName(e.target.value)}
+                  className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                  Nom
+                </label>
+                <input
+                  type="text"
+                  value={admLastName}
+                  onChange={(e) => setAdmLastName(e.target.value)}
+                  className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
                 />
               </div>
             </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                Adresse e-mail administrateur *
+              </label>
+              <input
+                type="email"
+                required
+                value={admEmail}
+                onChange={(e) => setAdmEmail(e.target.value)}
+                placeholder="votre-email-admin@gmail.com"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                Téléphone (optionnel)
+              </label>
+              <input
+                type="tel"
+                value={admPhone}
+                onChange={(e) => setAdmPhone(e.target.value)}
+                placeholder="+33 6 00 00 00 00"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                Mot de passe administrateur *
+              </label>
+              <input
+                type="password"
+                required
+                value={admPassword}
+                onChange={(e) => setAdmPassword(e.target.value)}
+                placeholder="Minimum 6 caractères"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
+                Confirmer le mot de passe *
+              </label>
+              <input
+                type="password"
+                required
+                value={admConfirmPassword}
+                onChange={(e) => setAdmConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
+              />
+            </div>
+
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-[48px] border-none rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+              className="w-full h-[46px] border-none rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
             >
               {isSubmitting ? (
                 <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
-                <span>Envoyer le lien par e-mail</span>
+                <>
+                  <KeyRound className="w-4 h-4" />
+                  <span>Activer l&apos;accès Administrateur</span>
+                </>
               )}
             </button>
+
             <div className="text-center pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setError(null);
-                  setResetSentMsg(null);
                 }}
-                className="text-xs text-[#15803D] font-bold hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs text-[#15803D] font-bold hover:underline cursor-pointer"
               >
-                Retour à la connexion
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Retour à la connexion</span>
               </button>
             </div>
           </form>
+        ) : mode === 'forgot-help' ? (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed space-y-2">
+              <p className="font-bold text-slate-900">
+                Vous avez oublié votre mot de passe ?
+              </p>
+              <p>
+                Les comptes étant gérés localement sans authentification Google externe, veuillez
+                contacter la Direction (administrateur SYNAPSE COACH) afin qu&apos;elle réinitialise
+                ou recrée votre accès en toute sécurité.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+              }}
+              className="w-full h-[46px] rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-sm font-bold cursor-pointer transition-all"
+            >
+              Retour à la connexion
+            </button>
+          </div>
         ) : mode === 'select-role' ? (
           <div className="space-y-4">
             <p className="text-xs text-slate-600 mb-2">
-              Veuillez choisir le type de compte que vous souhaitez créer :
+              Choisissez le profil pour lequel vous souhaitez envoyer une demande d&apos;inscription :
             </p>
             <button
               type="button"
@@ -465,19 +557,19 @@ export const LoginView: React.FC = () => {
               className="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-[#159957] bg-slate-50 hover:bg-emerald-50/50 flex items-center justify-between transition-all group cursor-pointer text-left"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shrink-0">
                   <GraduationCap className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#159957]">
+                  <h2 className="text-sm font-bold text-slate-900 group-hover:text-[#159957]">
                     Compte Élève
-                  </h3>
+                  </h2>
                   <p className="text-xs text-slate-500">
                     Accès aux cours, devoirs et suivi des notions (validation Direction requise)
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#159957]" />
+              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#159957] shrink-0" />
             </button>
 
             <button
@@ -489,31 +581,20 @@ export const LoginView: React.FC = () => {
               className="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-[#159957] bg-slate-50 hover:bg-emerald-50/50 flex items-center justify-between transition-all group cursor-pointer text-left"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold shrink-0">
                   <UserCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#159957]">
+                  <h2 className="text-sm font-bold text-slate-900 group-hover:text-[#159957]">
                     Compte Enseignant (Répétiteur)
-                  </h3>
+                  </h2>
                   <p className="text-xs text-slate-500">
-                    Demande de compte validée par la Direction
+                    Suivi pédagogique des élèves et séances (validation Direction requise)
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#159957]" />
+              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#159957] shrink-0" />
             </button>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleGoogleSignIn}
-                className="w-full h-[42px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
-              >
-                <span>S'inscrire rapidement avec Google</span>
-              </button>
-            </div>
 
             <div className="text-center pt-2">
               <button
@@ -522,7 +603,7 @@ export const LoginView: React.FC = () => {
                   setMode('login');
                   setError(null);
                 }}
-                className="text-xs text-[#15803D] font-bold hover:underline"
+                className="text-xs text-[#15803D] font-bold hover:underline cursor-pointer"
               >
                 Retour à la connexion
               </button>
@@ -531,8 +612,8 @@ export const LoginView: React.FC = () => {
         ) : mode === 'register-student' ? (
           <form onSubmit={handleStudentSubmit} className="space-y-4">
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11.5px] text-amber-900 leading-relaxed">
-              <strong>Validation requise :</strong> votre compte élève ne sera créé et activé
-              qu&apos;après validation de votre demande par l&apos;administrateur.
+              <strong>Validation requise :</strong> votre demande avec e-mail et numéro de téléphone
+              sera transmise à l&apos;administrateur. Votre espace sera activé dès sa validation.
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -584,27 +665,34 @@ export const LoginView: React.FC = () => {
               <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
                 Adresse E-mail *
               </label>
-              <input
-                type="email"
-                required
-                value={stEmail}
-                onChange={(e) => setStEmail(e.target.value)}
-                placeholder="eleve@hpg-coach.com"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
-              />
+              <div className="relative flex items-center border border-[#CBD5E1] rounded-xl bg-white px-3 h-10 focus-within:border-[#159957]">
+                <Mail className="w-4 h-4 text-[#94A3B8] mr-2 shrink-0" />
+                <input
+                  type="email"
+                  required
+                  value={stEmail}
+                  onChange={(e) => setStEmail(e.target.value)}
+                  placeholder="eleve@exemple.com"
+                  className="w-full border-none outline-none bg-transparent text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
             </div>
 
             <div>
               <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
-                Téléphone parent / élève (Optionnel)
+                Numéro de téléphone *
               </label>
-              <input
-                type="tel"
-                value={stPhone}
-                onChange={(e) => setStPhone(e.target.value)}
-                placeholder="+33 6 00 00 00 00"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
-              />
+              <div className="relative flex items-center border border-[#CBD5E1] rounded-xl bg-white px-3 h-10 focus-within:border-[#159957]">
+                <Phone className="w-4 h-4 text-[#94A3B8] mr-2 shrink-0" />
+                <input
+                  type="tel"
+                  required
+                  value={stPhone}
+                  onChange={(e) => setStPhone(e.target.value)}
+                  placeholder="+33 6 00 00 00 00"
+                  className="w-full border-none outline-none bg-transparent text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
             </div>
 
             <div>
@@ -616,7 +704,7 @@ export const LoginView: React.FC = () => {
                 required
                 value={stPassword}
                 onChange={(e) => setStPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Minimum 6 caractères"
                 className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
               />
             </div>
@@ -654,7 +742,7 @@ export const LoginView: React.FC = () => {
                   setMode('select-role');
                   setError(null);
                 }}
-                className="text-xs text-[#15803D] font-bold hover:underline"
+                className="text-xs text-[#15803D] font-bold hover:underline cursor-pointer"
               >
                 Retour au choix du profil
               </button>
@@ -663,8 +751,8 @@ export const LoginView: React.FC = () => {
         ) : (
           <form onSubmit={handleTeacherSubmit} className="space-y-4">
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11.5px] text-amber-900 leading-relaxed">
-              <strong>Validation requise :</strong> votre compte enseignant ne sera créé et activé
-              qu&apos;après validation de votre demande par l&apos;administrateur.
+              <strong>Validation requise :</strong> votre demande avec e-mail et numéro de téléphone
+              sera transmise à l&apos;administrateur. Votre espace sera activé dès sa validation.
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -716,27 +804,34 @@ export const LoginView: React.FC = () => {
               <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
                 Adresse E-mail *
               </label>
-              <input
-                type="email"
-                required
-                value={teEmail}
-                onChange={(e) => setTeEmail(e.target.value)}
-                placeholder="prof@hpg-coach.com"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
-              />
+              <div className="relative flex items-center border border-[#CBD5E1] rounded-xl bg-white px-3 h-10 focus-within:border-[#159957]">
+                <Mail className="w-4 h-4 text-[#94A3B8] mr-2 shrink-0" />
+                <input
+                  type="email"
+                  required
+                  value={teEmail}
+                  onChange={(e) => setTeEmail(e.target.value)}
+                  placeholder="prof@exemple.com"
+                  className="w-full border-none outline-none bg-transparent text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
             </div>
 
             <div>
               <label className="block text-[11px] font-bold uppercase text-[#334155] mb-1">
-                Téléphone (Optionnel)
+                Numéro de téléphone *
               </label>
-              <input
-                type="tel"
-                value={tePhone}
-                onChange={(e) => setTePhone(e.target.value)}
-                placeholder="+33 6 00 00 00 00"
-                className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
-              />
+              <div className="relative flex items-center border border-[#CBD5E1] rounded-xl bg-white px-3 h-10 focus-within:border-[#159957]">
+                <Phone className="w-4 h-4 text-[#94A3B8] mr-2 shrink-0" />
+                <input
+                  type="tel"
+                  required
+                  value={tePhone}
+                  onChange={(e) => setTePhone(e.target.value)}
+                  placeholder="+33 6 00 00 00 00"
+                  className="w-full border-none outline-none bg-transparent text-xs font-semibold text-[#0F172A]"
+                />
+              </div>
             </div>
 
             <div>
@@ -748,7 +843,7 @@ export const LoginView: React.FC = () => {
                 required
                 value={tePassword}
                 onChange={(e) => setTePassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Minimum 6 caractères"
                 className="w-full h-10 px-3 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#0F172A]"
               />
             </div>
@@ -786,7 +881,7 @@ export const LoginView: React.FC = () => {
                   setMode('select-role');
                   setError(null);
                 }}
-                className="text-xs text-[#15803D] font-bold hover:underline"
+                className="text-xs text-[#15803D] font-bold hover:underline cursor-pointer"
               >
                 Retour au choix du profil
               </button>

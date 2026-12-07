@@ -1,17 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountStatusGate } from './components/AccountStatusGate';
 import { ActivitiesJournalView } from './components/ActivitiesJournalView';
 import { AdminToastNotification } from './components/AdminToastNotification';
@@ -39,8 +26,6 @@ import { StudentsView } from './components/StudentsView';
 import { TeachersAndRequestsView } from './components/TeachersAndRequestsView';
 import { TeacherSchedulingView } from './components/TeacherSchedulingView';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { STREAM_MAP, SUBJECTS } from './data/curriculum';
-import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   AppNotification,
   AssignmentSubmission,
@@ -55,15 +40,15 @@ import {
   StudentRecord,
   UserProfile,
 } from './types';
+import { httpJson } from './utils/http';
 
 function MainApplication() {
   const {
-    firebaseUser,
     currentUser,
-    needsProfileCompletion,
     isAdmin,
     isApproved,
     loading,
+    getAuthHeaders,
     teachers,
     studentUsers,
     accountRequests,
@@ -92,9 +77,7 @@ function MainApplication() {
   const [inspectedTeacher, setInspectedTeacher] = useState<UserProfile | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [toastNotif, setToastNotif] = useState<AppNotification | null>(null);
-  const [studentsLoaded, setStudentsLoaded] = useState(false);
   const shownToastIdsRef = useRef<Set<string>>(new Set());
-  const syncedStudentUidsRef = useRef<Set<string>>(new Set());
 
   // Modals state
   const [showStudentModal, setShowStudentModal] = useState(false);
@@ -104,9 +87,39 @@ function MainApplication() {
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<StudentRecord | null>(null);
 
-  // Subscribe to pedagogical collections strictly when authenticated AND approved
+  const refreshWorkspace = useCallback(async () => {
+    if (!currentUser || !isApproved) return;
+    const headers = getAuthHeaders();
+    if (!headers.Authorization) return;
+    try {
+      const result = await httpJson('/api/workspace', { headers });
+      if (!result.ok) return;
+      const data = result.data;
+      setStudents(Array.isArray(data.students) ? (data.students as StudentRecord[]) : []);
+      setSessions(Array.isArray(data.sessions) ? (data.sessions as PedagogicalSession[]) : []);
+      setObjectives(Array.isArray(data.objectives) ? (data.objectives as Objective[]) : []);
+      setNotionStatuses(
+        Array.isArray(data.notionStatuses) ? (data.notionStatuses as NotionStatus[]) : []
+      );
+      setResources(Array.isArray(data.resources) ? (data.resources as PdfResource[]) : []);
+      setSchoolLogs(Array.isArray(data.schoolLogs) ? (data.schoolLogs as SchoolLog[]) : []);
+      setScheduledSessions(
+        Array.isArray(data.scheduledSessions)
+          ? (data.scheduledSessions as ScheduledSession[])
+          : []
+      );
+      setEvaluations(Array.isArray(data.evaluations) ? (data.evaluations as Evaluation[]) : []);
+      setSubmissions(
+        Array.isArray(data.submissions) ? (data.submissions as AssignmentSubmission[]) : []
+      );
+    } catch (err) {
+      console.error('Workspace fetch error:', err);
+    }
+  }, [currentUser, isApproved, getAuthHeaders]);
+
+  // Poll pedagogical workspace strictly when authenticated AND approved
   useEffect(() => {
-    if (!firebaseUser || !currentUser || !isApproved) {
+    if (!currentUser || !isApproved) {
       setStudents([]);
       setSessions([]);
       setObjectives([]);
@@ -116,119 +129,13 @@ function MainApplication() {
       setScheduledSessions([]);
       setEvaluations([]);
       setSubmissions([]);
-      setStudentsLoaded(false);
       return;
     }
 
-    const uid = firebaseUser.uid;
-    const role = currentUser.role;
-
-    const makeQuery = (colName: string, studentField: 'uid' | 'studentUid' = 'studentUid') => {
-      if (isAdmin) {
-        return collection(db, colName);
-      }
-      if (role === 'teacher') {
-        return query(collection(db, colName), where('teacherId', '==', uid));
-      }
-      return query(collection(db, colName), where(studentField, '==', uid));
-    };
-
-    const unsubs = [
-      onSnapshot(
-        makeQuery('students', 'uid'),
-        (snap) => {
-          setStudents(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudentRecord, 'id'>) }))
-          );
-          setStudentsLoaded(true);
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'students')
-      ),
-      onSnapshot(
-        makeQuery('sessions'),
-        (snap) => {
-          setSessions(
-            snap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<PedagogicalSession, 'id'>),
-            }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'sessions')
-      ),
-      onSnapshot(
-        makeQuery('objectives'),
-        (snap) => {
-          setObjectives(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Objective, 'id'>) }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'objectives')
-      ),
-      onSnapshot(
-        makeQuery('notionStatuses'),
-        (snap) => {
-          setNotionStatuses(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotionStatus, 'id'>) }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'notionStatuses')
-      ),
-      onSnapshot(
-        makeQuery('resources'),
-        (snap) => {
-          setResources(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PdfResource, 'id'>) }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'resources')
-      ),
-      onSnapshot(
-        makeQuery('schoolLogs'),
-        (snap) => {
-          setSchoolLogs(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SchoolLog, 'id'>) }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'schoolLogs')
-      ),
-      onSnapshot(
-        makeQuery('scheduledSessions'),
-        (snap) => {
-          setScheduledSessions(
-            snap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<ScheduledSession, 'id'>),
-            }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'scheduledSessions')
-      ),
-      onSnapshot(
-        makeQuery('evaluations'),
-        (snap) => {
-          setEvaluations(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Evaluation, 'id'>) }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'evaluations')
-      ),
-      onSnapshot(
-        makeQuery('submissions'),
-        (snap) => {
-          setSubmissions(
-            snap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<AssignmentSubmission, 'id'>),
-            }))
-          );
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'submissions')
-      ),
-    ];
-
-    return () => unsubs.forEach((u) => u());
-  }, [firebaseUser, currentUser, isApproved, isAdmin]);
+    refreshWorkspace();
+    const timer = window.setInterval(refreshWorkspace, 5000);
+    return () => window.clearInterval(timer);
+  }, [currentUser, isApproved, refreshWorkspace]);
 
   // Show live admin toast once per newly arriving unread notification
   useEffect(() => {
@@ -241,42 +148,6 @@ function MainApplication() {
       setToastNotif(newestUnread);
     }
   }, [isAdmin, adminNotifications]);
-
-  // Ensure every approved student account has a corresponding /students dossier visible to admin
-  useEffect(() => {
-    if (!isAdmin || !isApproved || !firebaseUser || !studentsLoaded) return;
-    const approvedStudents = studentUsers.filter((u) => u.status === 'approved');
-    approvedStudents.forEach(async (u) => {
-      if (syncedStudentUidsRef.current.has(u.uid)) return;
-      const hasDossier = students.some((s) => s.uid === u.uid || s.id === u.uid);
-      if (hasDossier) {
-        syncedStudentUidsRef.current.add(u.uid);
-        return;
-      }
-      syncedStudentUidsRef.current.add(u.uid);
-      try {
-        const studentRef = doc(db, 'students', u.uid);
-        const snap = await getDoc(studentRef);
-        if (!snap.exists()) {
-          const level = u.classLevel || 'Terminale C';
-          await setDoc(studentRef, {
-            uid: u.uid,
-            teacherId: firebaseUser.uid,
-            firstName: u.firstName || 'Élève',
-            lastName: u.lastName || 'HPG',
-            classLevel: level,
-            stream: u.stream || STREAM_MAP[level] || 'Général',
-            subjects: ['Mathématiques'],
-            notes: 'Dossier élève synchronisé automatiquement.',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch (err) {
-        console.error('Auto-sync student dossier failed:', err);
-      }
-    });
-  }, [isAdmin, isApproved, firebaseUser, studentsLoaded, studentUsers, students]);
 
   // Loading state
   if (loading) {
@@ -291,14 +162,36 @@ function MainApplication() {
   }
 
   // Unauthenticated
-  if (!firebaseUser) {
+  if (!currentUser) {
     return <LoginView />;
   }
 
-  // Authenticated but pending / rejected / suspended / disabled / missing profile
-  if (needsProfileCompletion || (currentUser && !isApproved) || !currentUser) {
+  // Authenticated but pending / rejected / suspended / disabled
+  if (!isApproved) {
     return <AccountStatusGate />;
   }
+
+  const apiMutate = async (
+    url: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    body?: unknown
+  ) => {
+    const result = await httpJson(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (!result.ok) {
+      throw new Error(
+        (result.data.error as string | undefined) || 'Erreur lors de la sauvegarde.'
+      );
+    }
+    await refreshWorkspace();
+    return result.data;
+  };
 
   // Handlers for CRUD operations
   const handleSaveStudent = async (data: {
@@ -312,47 +205,23 @@ function MainApplication() {
     parentEmail?: string;
     notes?: string;
   }) => {
-    try {
-      const cleanPayload: Record<string, unknown> = {
-        teacherId: data.teacherId,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        classLevel: data.classLevel,
-        stream: data.stream,
-        subjects: data.subjects,
-        updatedAt: serverTimestamp(),
-      };
-      if (data.parentPhone) cleanPayload.parentPhone = data.parentPhone;
-      if (data.parentEmail) cleanPayload.parentEmail = data.parentEmail;
-      if (data.notes) cleanPayload.notes = data.notes;
-
-      if (editingStudent) {
-        await updateDoc(doc(db, 'students', editingStudent.id), cleanPayload);
-        if (selectedStudent?.id === editingStudent.id) {
-          setSelectedStudent({ ...editingStudent, ...data });
-        }
-      } else {
-        await addDoc(collection(db, 'students'), {
-          ...cleanPayload,
-          createdAt: serverTimestamp(),
-        });
+    if (editingStudent) {
+      await apiMutate(`/api/students/${encodeURIComponent(editingStudent.id)}`, 'PATCH', data);
+      if (selectedStudent?.id === editingStudent.id) {
+        setSelectedStudent({ ...editingStudent, ...data });
       }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'students');
+    } else {
+      await apiMutate('/api/students', 'POST', data);
     }
   };
 
   const handleConfirmDeleteStudent = async () => {
     if (!studentToDelete) return;
-    try {
-      await deleteDoc(doc(db, 'students', studentToDelete.id));
-      if (selectedStudent?.id === studentToDelete.id) {
-        setSelectedStudent(null);
-      }
-      setStudentToDelete(null);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `students/${studentToDelete.id}`);
+    await apiMutate(`/api/students/${encodeURIComponent(studentToDelete.id)}`, 'DELETE');
+    if (selectedStudent?.id === studentToDelete.id) {
+      setSelectedStudent(null);
     }
+    setStudentToDelete(null);
   };
 
   const handleSaveSession = async (
@@ -372,55 +241,7 @@ function MainApplication() {
     },
     notionStatusVal: NotionStatus['status']
   ) => {
-    try {
-      const sesPayload: Record<string, unknown> = {
-        studentId: data.studentId,
-        teacherId: data.teacherId,
-        date: data.date,
-        durationMinutes: data.durationMinutes,
-        subjectId: data.subjectId,
-        chapter: data.chapter,
-        notion: data.notion,
-        objective: data.objective,
-        rating: data.rating,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (data.studentUid) sesPayload.studentUid = data.studentUid;
-      if (data.contentWorked) sesPayload.contentWorked = data.contentWorked;
-      if (data.appreciation) sesPayload.appreciation = data.appreciation;
-
-      await addDoc(collection(db, 'sessions'), sesPayload);
-
-      const subjectName = SUBJECTS.find((s) => s.id === data.subjectId)?.name || 'Mathématiques';
-      const existingNotion = notionStatuses.find(
-        (n) =>
-          n.studentId === data.studentId &&
-          n.notion.toLowerCase() === data.notion.toLowerCase()
-      );
-      if (existingNotion) {
-        await updateDoc(doc(db, 'notionStatuses', existingNotion.id), {
-          status: notionStatusVal,
-          sessionCount: existingNotion.sessionCount + 1,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        const nsPayload: Record<string, unknown> = {
-          studentId: data.studentId,
-          teacherId: data.teacherId,
-          subject: subjectName,
-          chapter: data.chapter,
-          notion: data.notion,
-          status: notionStatusVal,
-          sessionCount: 1,
-          updatedAt: serverTimestamp(),
-        };
-        if (data.studentUid) nsPayload.studentUid = data.studentUid;
-        await addDoc(collection(db, 'notionStatuses'), nsPayload);
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'sessions');
-    }
+    await apiMutate('/api/sessions', 'POST', { session: data, notionStatusVal });
   };
 
   const handleSaveObjective = async (data: {
@@ -433,23 +254,7 @@ function MainApplication() {
     status: 'in_progress' | 'achieved' | 'delayed';
     progressPercent: number;
   }) => {
-    try {
-      const payload: Record<string, unknown> = {
-        studentId: data.studentId,
-        teacherId: data.teacherId,
-        title: data.title,
-        status: data.status,
-        progressPercent: data.progressPercent,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (data.studentUid) payload.studentUid = data.studentUid;
-      if (data.description) payload.description = data.description;
-      if (data.targetDate) payload.targetDate = data.targetDate;
-      await addDoc(collection(db, 'objectives'), payload);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'objectives');
-    }
+    await apiMutate('/api/objectives', 'POST', data);
   };
 
   const handleSavePdf = async (data: {
@@ -468,43 +273,16 @@ function MainApplication() {
     isHomework?: boolean;
     deadlineDays?: number;
   }) => {
-    try {
-      const payload: Record<string, unknown> = {
-        teacherId: data.teacherId,
-        title: data.title,
-        chapter: data.chapter,
-        subjectId: data.subjectId,
-        fileUrl: data.fileUrl,
-        fileName: data.fileName,
-        fileSize: data.fileSize,
-        uploadedAt: serverTimestamp(),
-      };
-      if (data.studentId) payload.studentId = data.studentId;
-      if (data.studentUid) payload.studentUid = data.studentUid;
-      if (data.classLevel) payload.classLevel = data.classLevel;
-      if (data.stream) payload.stream = data.stream;
-      if (data.description) payload.description = data.description;
-      if (data.isHomework) payload.isHomework = true;
-      if (data.deadlineDays) payload.deadlineDays = data.deadlineDays;
-
-      await addDoc(collection(db, 'resources'), payload);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'resources');
-    }
+    await apiMutate('/api/resources', 'POST', data);
   };
 
   const handleUpdateNotionStatus = async (
     notion: NotionStatus,
     status: NotionStatus['status']
   ) => {
-    try {
-      await updateDoc(doc(db, 'notionStatuses', notion.id), {
-        status,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `notionStatuses/${notion.id}`);
-    }
+    await apiMutate(`/api/notion-statuses/${encodeURIComponent(notion.id)}`, 'PATCH', {
+      status,
+    });
   };
 
   const handleAddCustomNotion = async (
@@ -513,37 +291,25 @@ function MainApplication() {
     chapter: string,
     notion: string
   ) => {
-    try {
-      const payload: Record<string, unknown> = {
-        studentId: student.id,
-        teacherId: currentUser.uid,
-        subject,
-        chapter,
-        notion,
-        status: 'studied',
-        sessionCount: 0,
-        updatedAt: serverTimestamp(),
-      };
-      if (student.uid) payload.studentUid = student.uid;
-      await addDoc(collection(db, 'notionStatuses'), payload);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'notionStatuses');
-    }
+    await apiMutate('/api/notion-statuses', 'POST', {
+      studentId: student.id,
+      studentUid: student.uid,
+      subject,
+      chapter,
+      notion,
+      status: 'studied',
+      sessionCount: 0,
+    });
   };
 
   const handleUpdateObjectiveStatus = async (
     objective: Objective,
     status: Objective['status']
   ) => {
-    try {
-      await updateDoc(doc(db, 'objectives', objective.id), {
-        status,
-        progressPercent: status === 'achieved' ? 100 : objective.progressPercent,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `objectives/${objective.id}`);
-    }
+    await apiMutate(`/api/objectives/${encodeURIComponent(objective.id)}`, 'PATCH', {
+      status,
+      progressPercent: status === 'achieved' ? 100 : objective.progressPercent,
+    });
   };
 
   const handleScheduleSession = async (data: {
@@ -557,44 +323,20 @@ function MainApplication() {
     sessionTime: string;
     keyPoints: string;
   }) => {
-    try {
-      const payload: Record<string, unknown> = {
-        studentId: data.studentId,
-        studentName: data.studentName,
-        teacherId: currentUser.uid,
-        subject: data.subject,
-        notion: data.notion,
-        sessionDate: data.sessionDate,
-        sessionTime: data.sessionTime,
-        keyPoints: data.keyPoints,
-        status: 'scheduled',
-        createdAt: serverTimestamp(),
-      };
-      if (data.studentUid) payload.studentUid = data.studentUid;
-      if (data.schoolLogId) payload.schoolLogId = data.schoolLogId;
-      await addDoc(collection(db, 'scheduledSessions'), payload);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'scheduledSessions');
-    }
+    await apiMutate('/api/scheduled-sessions', 'POST', data);
   };
 
   const handleDeleteScheduledSession = async (id: string) => {
-    try {
-      await deleteDoc(doc(db, 'scheduledSessions', id));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `scheduledSessions/${id}`);
-    }
+    await apiMutate(`/api/scheduled-sessions/${encodeURIComponent(id)}`, 'DELETE');
   };
 
   const handleUpdateScheduledStatus = async (
     id: string,
     status: ScheduledSession['status']
   ) => {
-    try {
-      await updateDoc(doc(db, 'scheduledSessions', id), { status });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `scheduledSessions/${id}`);
-    }
+    await apiMutate(`/api/scheduled-sessions/${encodeURIComponent(id)}`, 'PATCH', {
+      status,
+    });
   };
 
   const handleReviewSubmission = async (
@@ -602,41 +344,10 @@ function MainApplication() {
     status: 'validated' | 'needs_revision',
     feedback: string
   ) => {
-    try {
-      const updatePayload: Record<string, unknown> = { status };
-      if (feedback) {
-        updatePayload.teacherFeedback = feedback.slice(0, 1000);
-      }
-      await updateDoc(doc(db, 'submissions', submission.id), updatePayload);
-
-      if (isAdmin && submission.studentUid) {
-        const now = new Date();
-        await addDoc(collection(db, 'notifications'), {
-          recipientUid: submission.studentUid,
-          recipientRole: 'student',
-          type: 'general',
-          title:
-            status === 'validated'
-              ? 'Devoir validé'
-              : 'Révision demandée sur votre devoir',
-          message: feedback
-            ? `${
-                status === 'validated'
-                  ? 'Votre devoir a été validé.'
-                  : 'Une correction est demandée.'
-              } Appréciation : ${feedback}`.slice(0, 600)
-            : status === 'validated'
-            ? 'Votre devoir rendu a été validé par la Direction / votre enseignant.'
-            : 'Votre enseignant / la Direction demande une révision sur votre devoir.',
-          read: false,
-          date: now.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
-          time: now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-          createdAt: serverTimestamp(),
-        });
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `submissions/${submission.id}`);
-    }
+    await apiMutate(`/api/submissions/${encodeURIComponent(submission.id)}/review`, 'PATCH', {
+      status,
+      feedback,
+    });
   };
 
   // =========================================================================
@@ -653,77 +364,31 @@ function MainApplication() {
       comprehensionLevel: 'bien_compris' | 'a_approfondir' | 'en_difficulte';
     }) => {
       if (!myStudentRecord) return;
-      try {
-        const studentName = `${myStudentRecord.firstName} ${myStudentRecord.lastName}`;
-        await addDoc(collection(db, 'schoolLogs'), {
-          studentId: myStudentRecord.id,
-          studentUid: currentUser.uid,
-          studentName,
-          teacherId: myStudentRecord.teacherId,
-          subject: data.subject,
-          chapterOrNotion: data.chapterOrNotion,
-          courseDate: data.courseDate,
-          comprehensionLevel: data.comprehensionLevel,
-          createdAt: serverTimestamp(),
-        });
-        const now = new Date();
-        await addDoc(collection(db, 'notifications'), {
-          recipientUid: 'admin',
-          recipientRole: 'admin',
-          type: 'session_alert',
-          title: `Notion déclarée (${data.subject})`,
-          message: `${studentName} a déclaré la notion « ${data.chapterOrNotion} » (${
-            data.comprehensionLevel === 'en_difficulte'
-              ? 'En difficulté'
-              : data.comprehensionLevel === 'a_approfondir'
-              ? 'À approfondir'
-              : 'Bien compris'
-          }).`,
-          studentName,
-          read: false,
-          date: now.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
-          time: now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-          createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, 'schoolLogs');
-      }
+      const studentName = `${myStudentRecord.firstName} ${myStudentRecord.lastName}`;
+      await apiMutate('/api/school-logs', 'POST', {
+        studentId: myStudentRecord.id,
+        studentUid: currentUser.uid,
+        studentName,
+        teacherId: myStudentRecord.teacherId,
+        subject: data.subject,
+        chapterOrNotion: data.chapterOrNotion,
+        courseDate: data.courseDate,
+        comprehensionLevel: data.comprehensionLevel,
+      });
     };
 
     const handleDeleteSchoolLog = async (id: string) => {
-      try {
-        await deleteDoc(doc(db, 'schoolLogs', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `schoolLogs/${id}`);
-      }
+      await apiMutate(`/api/school-logs/${encodeURIComponent(id)}`, 'DELETE');
     };
 
     const handleSaveEvaluation = async (
       evalData: Omit<Evaluation, 'id' | 'createdAt'>
     ): Promise<Evaluation | null> => {
-      try {
-        const payload: Record<string, unknown> = {
-          studentId: evalData.studentId,
-          studentUid: currentUser.uid,
-          teacherId: evalData.teacherId || currentUser.uid,
-          classLevel: evalData.classLevel,
-          subject: evalData.subject,
-          title: evalData.title,
-          totalScore: evalData.totalScore,
-          instructions: evalData.instructions,
-          exercises: evalData.exercises,
-          createdAt: serverTimestamp(),
-        };
-        if (evalData.studentName) payload.studentName = evalData.studentName;
-        if (evalData.stream) payload.stream = evalData.stream;
-        if (evalData.notionsEvaluated) payload.notionsEvaluated = evalData.notionsEvaluated;
-        if (evalData.deadline) payload.deadline = evalData.deadline;
-
-        const ref = await addDoc(collection(db, 'evaluations'), payload);
-        return { ...evalData, id: ref.id };
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, 'evaluations');
-      }
+      const saved = await apiMutate('/api/evaluations', 'POST', {
+        ...evalData,
+        studentUid: currentUser.uid,
+      });
+      return saved as unknown as Evaluation;
     };
 
     const handleSubmitAssignment = async (data: {
@@ -734,41 +399,15 @@ function MainApplication() {
       fileSize?: number;
       fileDataUrl?: string;
     }) => {
-      try {
-        const payload: Record<string, unknown> = {
-          evaluationId: data.evaluationId,
-          studentId: myStudentRecord?.id || currentUser.uid,
-          studentUid: currentUser.uid,
-          status: 'submitted',
-          submittedAt: new Date().toLocaleString('fr-FR'),
-          createdAt: serverTimestamp(),
-        };
-        if (data.teacherId) payload.teacherId = data.teacherId;
-        if (data.comment) payload.comment = data.comment;
-        if (data.fileName) payload.fileName = data.fileName;
-        if (data.fileSize !== undefined) payload.fileSize = data.fileSize;
-        if (data.fileDataUrl) payload.fileDataUrl = data.fileDataUrl;
-
-        await addDoc(collection(db, 'submissions'), payload);
-        const now = new Date();
-        const studentName = myStudentRecord
-          ? `${myStudentRecord.firstName} ${myStudentRecord.lastName}`
-          : currentUser.name;
-        await addDoc(collection(db, 'notifications'), {
-          recipientUid: 'admin',
-          recipientRole: 'admin',
-          type: 'session_alert',
-          title: 'Nouveau devoir rendu',
-          message: `${studentName} a soumis un travail${data.fileName ? ` (${data.fileName})` : ''}.`,
-          studentName,
-          read: false,
-          date: now.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
-          time: now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-          createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, 'submissions');
-      }
+      const studentName = myStudentRecord
+        ? `${myStudentRecord.firstName} ${myStudentRecord.lastName}`
+        : currentUser.name;
+      await apiMutate('/api/submissions', 'POST', {
+        ...data,
+        studentId: myStudentRecord?.id || currentUser.uid,
+        studentUid: currentUser.uid,
+        studentName,
+      });
     };
 
     return (
@@ -785,6 +424,7 @@ function MainApplication() {
             notionStatuses={notionStatuses}
             resources={resources}
             evaluations={evaluations}
+            scheduledSessions={scheduledSessions}
             onNavigateTab={setStudentTab}
           />
         )}

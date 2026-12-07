@@ -79,7 +79,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const pendingRequests = accountRequests.filter((r) => r.status === 'pending');
 
-  // Compute genuine 7-day rolling activity data from real records
   const chartData = useMemo(() => {
     const days: { key: string; name: string; activites: number; devoirsCours: number }[] = [];
     const now = new Date();
@@ -153,7 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const items: {
       id: string;
       badge: string;
-      badgeCls: string;
+      toneCls: string;
       title: string;
       studentName: string;
       student?: StudentRecord;
@@ -166,8 +165,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       items.push({
         id: `log-${log.id}`,
         badge: 'Cours école',
-        badgeCls: 'bg-emerald-100 text-emerald-800',
-        title: `${log.subject} — ${log.chapterOrNotion}`,
+        toneCls: 'text-emerald-700 dark:text-emerald-400',
+        title: `${log.subject} · ${log.chapterOrNotion}`,
         studentName: st ? `${st.firstName} ${st.lastName}` : log.studentName,
         student: st,
         dateLabel: formatActivityDateTime(log.createdAt, log.courseDate),
@@ -181,7 +180,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       items.push({
         id: `sub-${sub.id}`,
         badge: 'Devoir rendu',
-        badgeCls: 'bg-amber-100 text-amber-800',
+        toneCls: 'text-amber-700 dark:text-amber-400',
         title: ev ? ev.title : 'Correction soumise',
         studentName: st ? `${st.firstName} ${st.lastName}` : 'Élève',
         student: st,
@@ -195,7 +194,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       items.push({
         id: `ev-${ev.id}`,
         badge: 'Évaluation',
-        badgeCls: 'bg-violet-100 text-violet-800',
+        toneCls: 'text-sky-700 dark:text-sky-400',
         title: `${ev.title} (${ev.subject})`,
         studentName: st ? `${st.firstName} ${st.lastName}` : ev.studentName || 'Élève',
         student: st,
@@ -210,8 +209,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       items.push({
         id: `ses-${ses.id}`,
         badge: 'Séance cotée',
-        badgeCls: 'bg-indigo-100 text-indigo-800',
-        title: `${ses.chapter} (${subName}) • ${ses.rating.calculatedScore}/100`,
+        toneCls: 'text-[#159957] dark:text-emerald-400',
+        title: `${ses.chapter} (${subName}) · ${ses.rating.calculatedScore}/100`,
         studentName: st ? `${st.firstName} ${st.lastName}` : 'Élève',
         student: st,
         dateLabel: formatActivityDateTime(ses.createdAt, ses.date),
@@ -227,60 +226,77 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalStudentActivities =
     sessions.length + schoolLogs.length + evaluations.length + submissions.length;
 
+  const avgTeacherScore =
+    sessions.length > 0
+      ? Math.round(sessions.reduce((acc, s) => acc + s.rating.calculatedScore, 0) / sessions.length)
+      : 0;
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="w-1.5 h-8 bg-[#20B58E] rounded-full shrink-0" />
-          <div>
-            <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <span>Bonjour, {currentUser.firstName || currentUser.name}</span>
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isAdmin
-                ? "Bienvenue sur votre espace d'administration SYNAPSE COACH"
-                : `Espace Enseignant • ${currentUser.subject || 'Suivi Pédagogique'}`}
-            </p>
+      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-white dark:bg-[#0D131C]/95 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+        <div className="space-y-1">
+          <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            {isAdmin
+              ? 'Direction · Vue globale'
+              : `Espace Enseignant · ${currentUser.subject || 'Suivi pédagogique'}`}
           </div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight text-balance">
+            Bonjour, {currentUser.firstName || currentUser.name}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            {isAdmin
+              ? 'Supervisez les enseignants, les demandes de comptes et l’ensemble des activités élèves.'
+              : 'Planifiez vos séances, suivez les notions déclarées à l’école et partagez vos fiches PDF.'}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {!isAdmin && (
             <button
               type="button"
               onClick={onOpenNewStudent}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Élève</span>
+              <Plus className="w-3.5 h-3.5 text-[#159957]" />
+              <span>Nouvel élève</span>
             </button>
           )}
           <button
             type="button"
             onClick={onOpenNewSession}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#159957] hover:bg-[#117E47] text-white transition-colors shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#159957] hover:bg-[#117E47] text-white transition-colors shadow-xs cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Nouvelle Séance</span>
+            <span>Nouvelle séance</span>
           </button>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('scheduling')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Calendar className="w-3.5 h-3.5 text-[#159957]" />
+              <span>Programmer</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenUploadPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/60 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5 text-rose-500" />
             <span>PDF</span>
           </button>
         </div>
-      </div>
+      </section>
 
       {/* Pending Account Requests Alert Banner for Admins */}
       {isAdmin && pendingRequests.length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-3xl p-4 sm:p-5 space-y-4 shadow-2xs">
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                 <UserPlus className="w-5 h-5" />
               </div>
               <div>
@@ -288,7 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {pendingRequests.length} demande{pendingRequests.length > 1 ? 's' : ''} de création de compte en attente
                 </h2>
                 <p className="text-xs text-amber-800 dark:text-amber-300">
-                  Des élèves ou enseignants attendent votre validation administrative pour activer leur compte SYNAPSE COACH.
+                  Des élèves ou enseignants attendent votre validation administrative pour activer leur compte.
                 </p>
               </div>
             </div>
@@ -305,17 +321,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {pendingRequests.slice(0, 4).map((req) => (
               <div
                 key={req.uid}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-amber-800/60 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200/80 dark:border-amber-800/60 px-3.5 py-2.5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                     {req.name}{' '}
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ml-1">
+                    <span className="text-slate-400 font-normal">·</span>{' '}
+                    <span className="font-semibold text-amber-700 dark:text-amber-300">
                       {req.role === 'teacher' ? 'Enseignant' : 'Élève'}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">
-                    {req.email} {req.classLevel ? `• ${req.classLevel}` : req.subject ? `• ${req.subject}` : ''}
+                    {req.email}{' '}
+                    {req.classLevel ? `· ${req.classLevel}` : req.subject ? `· ${req.subject}` : ''}
                   </div>
                 </div>
                 <button
@@ -329,7 +347,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       setApprovingUid(null);
                     }
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-[#159957] hover:bg-[#117E47] text-white text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   {approvingUid === req.uid ? '...' : 'Valider'}
                 </button>
@@ -343,150 +361,150 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div
           onClick={() => onNavigateTab('students')}
-          className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3 cursor-pointer hover:border-[#20B58E]/50 transition-all"
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#20B58E] flex items-center justify-center font-bold">
-              <Users className="w-5 h-5" />
-            </div>
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">
+              {isAdmin ? 'Élèves inscrits' : 'Mes élèves'}
+            </span>
+            <Users className="w-4 h-4 text-[#159957]" />
           </div>
-          <div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
-              {students.length}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Élèves inscrits</p>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {students.length}
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Dossiers suivis</p>
         </div>
 
-        <div
-          onClick={() => isAdmin && onNavigateTab('teachers')}
-          className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3 cursor-pointer hover:border-[#20B58E]/50 transition-all"
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#20B58E] flex items-center justify-center font-bold">
-              <GraduationCap className="w-5 h-5" />
+        {isAdmin ? (
+          <div
+            onClick={() => onNavigateTab('teachers')}
+            className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+          >
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold">Enseignants</span>
+              <GraduationCap className="w-4 h-4 text-[#159957]" />
             </div>
-            {isAdmin && pendingRequests.length > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
-                +{pendingRequests.length} en attente
-              </span>
-            )}
-          </div>
-          <div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
+            <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
               {teachers.length}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Enseignants</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {pendingRequests.length > 0
+                ? `${pendingRequests.length} demande(s) en attente`
+                : 'Équipe pédagogique'}
+            </p>
           </div>
-        </div>
+        ) : (
+          <div
+            onClick={() => onNavigateTab('sessions')}
+            className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+          >
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold">Moyenne séances</span>
+              <GraduationCap className="w-4 h-4 text-[#159957]" />
+            </div>
+            <div className="text-2xl font-extrabold text-[#159957] dark:text-emerald-400 tabular-nums">
+              {sessions.length > 0 ? `${avgTeacherScore}/100` : '—'}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Score moyen des élèves</p>
+          </div>
+        )}
 
         <div
           onClick={() => onNavigateTab('sessions')}
-          className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3 cursor-pointer hover:border-[#20B58E]/50 transition-all"
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#20B58E] flex items-center justify-center font-bold">
-              <Calendar className="w-5 h-5" />
-            </div>
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Séances & planning</span>
+            <Calendar className="w-4 h-4 text-[#159957]" />
           </div>
-          <div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
-              {sessions.length + scheduledSessions.length}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Séances & programmations
-            </p>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {sessions.length + scheduledSessions.length}
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {scheduledSessions.length} programmée(s)
+          </p>
         </div>
 
         <div
-          onClick={() => isAdmin ? onNavigateTab('activities') : onNavigateTab('students')}
-          className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3 cursor-pointer hover:border-[#20B58E]/50 transition-all"
+          onClick={() => onNavigateTab(isAdmin ? 'activities' : 'scheduling')}
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#20B58E] flex items-center justify-center font-bold">
-              <BarChart3 className="w-5 h-5" />
-            </div>
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Activités élèves</span>
+            <BarChart3 className="w-4 h-4 text-[#159957]" />
           </div>
-          <div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
-              {totalStudentActivities}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Activités élèves suivies
-            </p>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {totalStudentActivities}
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {schoolLogs.length} cours · {submissions.length} rendu(s)
+          </p>
         </div>
       </div>
 
       {/* Activité récente Chart */}
-      <div className="w-full">
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-[#20B58E]" />
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Activité des 7 derniers jours
-              </h2>
-            </div>
-            <div className="flex items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#111C30] dark:bg-emerald-500 inline-block" />
-                <span>Total activités</span>
-              </div>
-              <div className="flex items-center gap-1.5 font-semibold text-slate-500">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#20B58E] inline-block" />
-                <span>Cours & devoirs élèves</span>
-              </div>
-            </div>
+      <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[#159957]" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Activité des 7 derniers jours
+            </h2>
           </div>
-
-          <div className="h-64 w-full pt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.5} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="activites"
-                  name="Activités totales"
-                  stroke="#111C30"
-                  strokeWidth={3}
-                  dot={{ r: 4, fill: '#111C30' }}
-                  activeDot={{ r: 6 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="devoirsCours"
-                  name="Cours école & devoirs"
-                  stroke="#20B58E"
-                  strokeWidth={3}
-                  dot={{ r: 4, fill: '#20B58E' }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="flex items-center gap-4 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#111C30] dark:bg-sky-400 inline-block" />
+              Total activités
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#159957] inline-block" />
+              Cours & devoirs élèves
+            </span>
           </div>
         </div>
-      </div>
+
+        <div className="h-64 w-full pt-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chartData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="#94a3b8" />
+              <Tooltip />
+              <Line
+                type="monotone"
+                dataKey="activites"
+                name="Activités totales"
+                stroke="#111C30"
+                strokeWidth={3}
+                dot={{ r: 4, fill: '#111C30' }}
+                activeDot={{ r: 6 }}
+              />
+              <Line
+                type="monotone"
+                dataKey="devoirsCours"
+                name="Cours école & devoirs"
+                stroke="#159957"
+                strokeWidth={3}
+                dot={{ r: 4, fill: '#159957' }}
+                activeDot={{ r: 6 }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
 
       {/* Students & Latest Student Activities Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Students list quick view */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-2xs space-y-4">
+        <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#20B58E]" />
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Élèves & Suivi rapide ({students.length})
-              </h2>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#159957]" />
+              <span>Élèves & suivi rapide ({students.length})</span>
+            </h2>
             <button
               type="button"
               onClick={() => onNavigateTab('students')}
-              className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
+              className="text-xs font-bold text-[#159957] dark:text-emerald-400 hover:underline cursor-pointer"
             >
               Tous les élèves →
             </button>
@@ -497,7 +515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Aucun élève inscrit pour le moment.
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {students.slice(0, 5).map((st) => {
                 const sesCount = sessions.filter((s) => matchesStudentRecord(s, st)).length;
                 const logCount = schoolLogs.filter((l) => matchesStudentRecord(l, st)).length;
@@ -506,16 +524,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div
                     key={st.id}
                     onClick={() => onSelectStudent(st)}
-                    className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 hover:border-indigo-300 flex items-center justify-between gap-3 cursor-pointer transition-all"
+                    className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40 rounded-lg px-2 -mx-2 transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {st.firstName} {st.lastName}{' '}
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ml-1">
+                        <span className="text-slate-400 font-normal">·</span>{' '}
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                           {st.classLevel}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-3 mt-1">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-3 mt-1 tabular-nums">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3" /> {sesCount} séance(s)
                         </span>
@@ -533,22 +552,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Latest Student Activities */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-2xs space-y-4">
+        <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Dernières activités des élèves
-              </h2>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#159957]" />
+              <span>Dernières activités des élèves</span>
+            </h2>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('activities')}
-                className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#159957] dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 Journal complet →
               </button>
@@ -560,36 +576,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Aucune activité récente enregistrée par les élèves.
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {recentActivities.map((act) => (
                 <div
                   key={act.id}
                   onClick={() => act.student && onSelectStudent(act.student)}
-                  className={`p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-3 ${
-                    act.student ? 'hover:border-indigo-300 cursor-pointer' : ''
+                  className={`py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 rounded-lg px-2 -mx-2 transition-colors ${
+                    act.student
+                      ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40 cursor-pointer'
+                      : ''
                   }`}
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${act.badgeCls}`}>
-                        {act.badge}
-                      </span>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    <div className="flex items-center gap-1.5 text-xs flex-wrap">
+                      <span className={`font-bold ${act.toneCls}`}>{act.badge}</span>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
+                      <span className="font-bold text-slate-900 dark:text-white truncate">
                         {act.studentName}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                       {act.title}
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
                     {act.dateLabel}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

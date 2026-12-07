@@ -1,5 +1,14 @@
 import React from 'react';
-import { BookOpen, CheckCircle2, FileText, GraduationCap, TrendingUp } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -14,6 +23,7 @@ import {
   NotionStatus,
   PedagogicalSession,
   PdfResource,
+  ScheduledSession,
   StudentRecord,
   UserProfile,
 } from '../types';
@@ -26,6 +36,7 @@ interface StudentDashboardViewProps {
   notionStatuses: NotionStatus[];
   resources: PdfResource[];
   evaluations: Evaluation[];
+  scheduledSessions?: ScheduledSession[];
   onNavigateTab: (tab: StudentTab) => void;
 }
 
@@ -36,6 +47,7 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
   notionStatuses,
   resources,
   evaluations,
+  scheduledSessions = [],
   onNavigateTab,
 }) => {
   const sid = studentRecord?.id || currentUser.uid;
@@ -53,6 +65,11 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
   const myEvals = evaluations.filter(
     (e) => e.studentId === sid || e.studentUid === currentUser.uid
   );
+  const myUpcoming = scheduledSessions.filter(
+    (sc) =>
+      (sc.studentId === sid || sc.studentUid === currentUser.uid) &&
+      sc.status === 'scheduled'
+  );
 
   const avgScore =
     mySessions.length > 0
@@ -65,169 +82,250 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
     .slice()
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
     .map((s, idx) => ({
-      name: `Séance ${idx + 1} (${s.date})`,
+      name: `S${idx + 1} · ${s.date}`,
       score: s.rating.calculatedScore,
       chapter: s.chapter,
       notion: s.notion,
     }));
 
+  const levelMeta = studentRecord
+    ? `${studentRecord.classLevel} · Filière ${studentRecord.stream}`
+    : currentUser.classLevel || 'Collège / Lycée';
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Indigo Welcome Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
-        <div className="absolute right-0 bottom-0 opacity-10 translate-x-8 translate-y-8">
-          <GraduationCap className="w-64 h-64 text-white" />
-        </div>
-        <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="text-xs font-bold uppercase tracking-wider bg-white/10 text-indigo-200 px-3 py-1 rounded-full border border-white/10">
-            Espace Élève •{' '}
-            {studentRecord
-              ? `${studentRecord.classLevel} (${studentRecord.stream})`
-              : currentUser.classLevel || 'Collège / Lycée'}
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Bonjour, {currentUser.name} !
+      {/* Editorial Student Hero Header */}
+      <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            Espace Élève · {levelMeta}
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white text-balance">
+            Bonjour, {currentUser.firstName || currentUser.name}
           </h1>
-          <p className="text-xs sm:text-sm text-indigo-200 leading-relaxed">
-            Bienvenue sur ton portail de réussite HPG Coach. Consulte tes cours et tes devoirs.
+          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Suivez votre progression, déclarez vos cours vus en classe et entraînez-vous sur vos devoirs.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('scheduling')}
+            className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Calendar className="w-4 h-4 text-[#159957]" />
+            <span>Déclarer un cours</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('assignments')}
+            className="px-4 py-2.5 rounded-xl bg-[#159957] hover:bg-[#117E47] text-white text-xs font-bold inline-flex items-center gap-2 transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Mes devoirs & IA</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 4-Column KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
+          onClick={() => onNavigateTab('courses')}
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors cursor-pointer space-y-2"
+        >
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Séances suivies</span>
+            <BookOpen className="w-4 h-4 text-[#159957]" />
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {mySessions.length}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Cours particuliers effectués</p>
+        </div>
+
+        <div
+          onClick={() => onNavigateTab('courses')}
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors cursor-pointer space-y-2"
+        >
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Moyenne globale</span>
+            <TrendingUp className="w-4 h-4 text-[#159957]" />
+          </div>
+          <div className="text-2xl font-extrabold text-[#159957] dark:text-emerald-400 tabular-nums">
+            {mySessions.length > 0 ? `${avgScore}/100` : '—'}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Cotation des séances</p>
+        </div>
+
+        <div
+          onClick={() => onNavigateTab('courses')}
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors cursor-pointer space-y-2"
+        >
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Notions maîtrisées</span>
+            <CheckCircle2 className="w-4 h-4 text-[#159957]" />
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {assimilatedCount}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {reinforceCount} à consolider
+          </p>
+        </div>
+
+        <div
+          onClick={() => onNavigateTab('scheduling')}
+          className="bg-white dark:bg-[#0D131C]/95 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors cursor-pointer space-y-2"
+        >
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold">Séances planifiées</span>
+            <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+            {myUpcoming.length}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {myEvals.length} devoir(s) disponible(s)
           </p>
         </div>
       </div>
 
-      {/* 3 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold">Séances Suivies</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-              <BookOpen className="w-4 h-4" />
-            </div>
+      {/* Upcoming Scheduled Sessions */}
+      {myUpcoming.length > 0 && (
+        <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Prochaines séances programmées ({myUpcoming.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('scheduling')}
+              className="text-xs font-semibold text-[#159957] dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Voir le planning</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {mySessions.length}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {myUpcoming.slice(0, 4).map((sc) => (
+              <div
+                key={sc.id}
+                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {sc.subject} · {sc.notion}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                    {sc.keyPoints}
+                  </p>
+                </div>
+                <div className="text-right text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold shrink-0">
+                  <div>{sc.sessionDate}</div>
+                  <div className="text-[11px] text-slate-500">{sc.sessionTime}</div>
+                </div>
+              </div>
+            ))}
           </div>
-          <p className="text-[11px] text-slate-400">Cours dispensés</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold">Score Moyen</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-emerald-600">
-            {mySessions.length > 0 ? `${avgScore}%` : '—'}
-          </div>
-          <p className="text-[11px] text-slate-400">Maîtrise globale</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold">Notions Maîtrisées</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {assimilatedCount}
-          </div>
-          <p className="text-[11px] text-slate-400">{reinforceCount} à consolider</p>
-        </div>
-      </div>
+        </section>
+      )}
 
       {/* Score Progression Chart */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="space-y-0.5">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-              <span>Évolution des Scores de Séances (/100)</span>
+      <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Évolution des scores de séances (/100)
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Suivi chronologique de la maîtrise et des notes calculées lors de vos séances pédagogiques.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Suivi chronologique de votre maîtrise au fil des séances.
             </p>
           </div>
         </div>
 
         <div className="h-64 w-full pt-2">
           {chartData.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-              Aucune donnée de score disponible pour l'instant.
+            <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
+              <TrendingUp className="w-6 h-6 text-slate-300 dark:text-slate-600" />
+              <span>Aucune donnée de score disponible pour l&apos;instant.</span>
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.6} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} stroke="#94a3b8" />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} stroke="#94a3b8" />
                 <Tooltip />
                 <Line
                   type="monotone"
                   dataKey="score"
-                  stroke="#4f46e5"
+                  name="Score"
+                  stroke="#159957"
                   strokeWidth={3}
-                  dot={{ r: 5, fill: '#4f46e5', strokeWidth: 2, stroke: '#ffffff' }}
-                  activeDot={{ r: 7, fill: '#6366f1' }}
+                  dot={{ r: 5, fill: '#159957', strokeWidth: 2, stroke: '#ffffff' }}
+                  activeDot={{ r: 7, fill: '#117E47' }}
                 />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Bottom 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-2xs space-y-4">
+        <section className="lg:col-span-2 bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Derniers Cours & Séances Dispensées
+              Derniers cours & séances dispensées
             </h2>
             <button
               type="button"
               onClick={() => onNavigateTab('courses')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 cursor-pointer"
+              className="text-xs font-semibold text-[#159957] dark:text-emerald-400 hover:underline cursor-pointer"
             >
               Voir tout
             </button>
           </div>
-          <div className="space-y-3">
-            {mySessions.length === 0 ? (
-              <div className="p-6 text-center text-slate-400 text-xs">
-                Aucune séance enregistrée pour le moment. Ton enseignant ajoutera tes cours au fur et à mesure.
-              </div>
-            ) : (
-              mySessions.slice(0, 4).map((s) => (
+
+          {mySessions.length === 0 ? (
+            <div className="p-8 text-center text-slate-400 text-xs">
+              Aucune séance enregistrée pour le moment. Votre enseignant ajoutera vos comptes-rendus ici.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {mySessions.slice(0, 5).map((s) => (
                 <div
                   key={s.id}
-                  className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between text-xs"
+                  className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4 text-xs"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-slate-900 dark:text-white">
                         {s.chapter}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-medium">
+                      <span className="text-slate-400" aria-hidden="true">·</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                         {s.notion}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                       {s.appreciation || s.objective}
                     </p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs font-mono font-bold text-emerald-600">
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-[#159957] dark:text-emerald-400">
                       {s.rating.calculatedScore}/100
                     </span>
-                    <span className="text-[10px] text-slate-400 block">{s.date}</span>
+                    <span className="text-[11px] text-slate-400 block">{s.date}</span>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-2xs space-y-4">
+        <section className="bg-white dark:bg-[#0D131C]/95 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Fiches & Devoirs ({myResources.length + myEvals.length})
@@ -235,38 +333,43 @@ export const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('assignments')}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+              className="text-xs font-semibold text-[#159957] dark:text-emerald-400 hover:underline cursor-pointer"
             >
               Ouvrir
             </button>
           </div>
-          <div className="space-y-2.5">
-            {myResources.slice(0, 3).map((r) => (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {myResources.slice(0, 4).map((r) => (
               <div
                 key={r.id}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
+                className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-2"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-                  <span className="text-xs font-bold truncate">{r.title}</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {r.title}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">{r.chapter}</div>
+                  </div>
                 </div>
                 <a
                   href={r.fileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] font-bold text-indigo-600 hover:underline shrink-0"
+                  className="text-xs font-bold text-[#159957] dark:text-emerald-400 hover:underline shrink-0"
                 >
                   Lire
                 </a>
               </div>
             ))}
             {myResources.length === 0 && (
-              <p className="text-xs text-slate-400 text-center py-4">
+              <p className="text-xs text-slate-400 text-center py-6">
                 Aucune fiche PDF disponible pour votre classe.
               </p>
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
